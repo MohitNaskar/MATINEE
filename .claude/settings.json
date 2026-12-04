@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(json.dumps\\({**d.get\\('dependencies',{}\\), **d.get\\('devDependencies',{}\\)}, indent=2\\)\\)\")",
+      "Bash(python -c \"from app.main import app; print\\('OK'\\)\")",
+      "Bash(python -c \"from app.main import app; print\\([r.path for r in app.routes]\\)\")",
+      "Bash(python -m pytest tests/ -q --tb=short)",
+      "Bash(python -c \"from app.main import app; print\\([r.path for r in app.routes if hasattr\\(r,'path'\\)]\\)\")",
+      "Bash(python -c \"from app.main import app; print\\('OK', len\\(app.routes\\), 'routes'\\)\")",
+      "Bash(npx tsc *)",
+      "Bash(python -m pytest tests/test_api.py -v --tb=short)",
+      "Bash(python -c \"import starlette; print\\(starlette.__version__\\)\")",
+      "Bash(python -c \"from starlette.testclient import TestClient; import inspect; print\\(inspect.signature\\(TestClient.delete\\)\\)\")",
+      "Bash(python -c \"import httpx; import inspect; print\\(inspect.signature\\(httpx.Client.request\\)\\)\")",
+      "Bash(python -m pytest tests/test_tmdb_script.py -v)",
+      "Bash(python -m alembic current)",
+      "Bash(python -m alembic upgrade head)",
+      "Bash(python -c \"from sqlalchemy import create_engine, text; e = create_engine\\('sqlite:///./dev.db'\\); print\\(e.connect\\(\\).execute\\(text\\('SELECT COUNT\\(*\\) FROM movies'\\)\\).scalar\\(\\), 'movies'\\)\")",
+      "Bash(python -m scripts.seed_movies)",
+      "Bash(python scripts/dev_data.py)",
+      "Bash(kill 78973)",
+      "Bash(xargs kill)",
+      "Bash(python scripts/smoke.py)",
+      "Bash(curl -s -b \"matinee_session=test\" -X PUT http://localhost:8000/ratings/1196 -H \"Content-Type: application/json\" -H \"X-Requested-With: matinee\" -d '{\"value\":4}')",
+      "Bash(python3 -c \"import sys,json; print\\(json.dumps\\(json.load\\(sys.stdin\\), indent=2\\)\\)\")",
+      "Bash(python3 -c \"from app.constants import INTERACTION_TYPES; print\\(INTERACTION_TYPES\\)\")",
+      "Bash(sqlite3 dev.db \".schema interactions\")",
+      "Bash(curl -s http://localhost:8000/health)"
+    ]
+  }
+}

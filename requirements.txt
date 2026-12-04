@@ -23,9 +23,10 @@ httpx>=0.26            # also used by FastAPI's TestClient
 
 # ---- App database and auth ----
 sqlalchemy>=2.0
-psycopg2-binary>=2.9   # Postgres on Render; SQLite needs nothing extra
-passlib[bcrypt]>=1.7
-python-jose[cryptography]>=3.3
+alembic>=1.13
+psycopg2-binary>=2.9
+email-validator>=2.1
+argon2-cffi>=23.1
 
 # ---- LLM explanation layer ----
 anthropic>=0.40

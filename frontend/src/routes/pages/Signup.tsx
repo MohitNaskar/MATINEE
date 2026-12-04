@@ -9,10 +9,20 @@ import { FormField } from '@/components/FormField'
 import { TicketStub } from '@/components/TicketStub'
 
 const schema = z.object({
-  display_name: z.string().min(1, 'Required'),
-  username: z.string().min(2, 'Min 2 characters').regex(/^[a-zA-Z0-9_]+$/, 'Letters, numbers, underscore'),
+  display_name: z.string().min(1, 'Required').max(50, 'Max 50 characters'),
+  username: z
+    .string()
+    .min(3, 'Min 3 characters')
+    .max(30, 'Max 30 characters')
+    .regex(/^[a-z0-9_]+$/, 'Lowercase letters, numbers and underscores only'),
   email: z.string().email('Invalid email'),
-  password: z.string().min(8, 'Min 8 characters').regex(/(?=.*[a-zA-Z])(?=.*[0-9])/, 'Mix of letters and numbers'),
+  password: z
+    .string()
+    .min(8, 'Use at least 8 characters')
+    .max(128, 'Use at most 128 characters')
+    .regex(/[A-Z]/, 'Add at least one capital letter')
+    .regex(/\d/, 'Add at least one digit')
+    .regex(/[^A-Za-z0-9\s]/, 'Add at least one symbol (e.g. ! @ # $)'),
   confirm_password: z.string(),
   consent: z.boolean().refine(v => v, 'You must agree to continue'),
 }).refine(d => d.password === d.confirm_password, { message: 'Passwords do not match', path: ['confirm_password'] })
@@ -101,7 +111,7 @@ export default function Signup() {
                   label="Password"
                   id="password"
                   type="password"
-                  hint="Use 8 or more characters, with a mix of letters and numbers."
+                  hint="8+ characters with a capital letter, digit and symbol (e.g. ! @ # $)."
                   error={errors.password?.message}
                   placeholder="At least 8 characters"
                   {...register('password')}

@@ -80,7 +80,13 @@ type EmailFields = z.infer<typeof emailSchema>
 
 const passwordSchema = z.object({
   current_password: z.string().min(1, 'Enter your current password'),
-  new_password: z.string().min(8, 'At least 8 characters'),
+  new_password: z
+    .string()
+    .min(8, 'Use at least 8 characters')
+    .max(128, 'Use at most 128 characters')
+    .regex(/[A-Z]/, 'Add at least one capital letter')
+    .regex(/\d/, 'Add at least one digit')
+    .regex(/[^A-Za-z0-9\s]/, 'Add at least one symbol (e.g. ! @ # $)'),
 })
 type PasswordFields = z.infer<typeof passwordSchema>
 

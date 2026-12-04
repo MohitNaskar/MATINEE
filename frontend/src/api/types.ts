@@ -11,12 +11,12 @@ export interface Profile {
   gender?: string
   occupation?: string
   genres: string[]
-  favourite_movie_ids: string[]
+  favourite_movie_ids: number[]
   description?: string
 }
 
 export interface Movie {
-  id: string
+  id: number
   title: string
   year: number
   genres: string[]
@@ -25,6 +25,8 @@ export interface Movie {
   poster_url?: string
   score?: number
   reason?: string
+  user_rating?: number | null
+  in_watchlist?: boolean
 }
 
 export interface Section {
@@ -53,19 +55,20 @@ export interface LoginPayload {
 }
 
 export interface InteractionPayload {
-  movie_id: string
+  movie_id: number
   type: 'view' | 'rate' | 'watchlist'
-  value?: number | boolean
+  value?: number
 }
 
 export interface Rating {
   id: string
-  movie_id: string
+  movie_id: number
   movie_title: string
   movie_year: number
   movie_genres: string[]
   value: number
   created_at: string
+  updated_at: string
 }
 
 export interface RatingsPage {
@@ -101,4 +104,17 @@ export interface ContactPayload {
   email: string
   topic: string
   message: string
+}
+
+/** Thrown by the API client for non-2xx responses. */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly fields?: Record<string, string>,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+  }
 }

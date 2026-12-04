@@ -1,0 +1,11 @@
+# Never send these to the Docker build context
+data/
+*.db
+.env
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+tests/
