@@ -15,7 +15,7 @@ interface FormValues {
   gender: string
   occupation: string
   genres: string[]
-  favourite_movie_ids: string[]
+  favourite_movie_ids: number[]
   description: string
 }
 
@@ -27,7 +27,7 @@ export default function Onboarding() {
   const [searchResults, setSearchResults] = useState<Movie[]>([])
 
   const { register, handleSubmit, watch, control, setValue } = useForm<FormValues>({
-    defaultValues: { age_group: '', gender: 'Prefer not to say', occupation: '', genres: [], favourite_movie_ids: [], description: '' },
+    defaultValues: { age_group: '', gender: 'prefer_not_to_say', occupation: '', genres: [], favourite_movie_ids: [], description: '' },
   })
 
   const watchedValues = watch()
@@ -48,7 +48,7 @@ export default function Onboarding() {
 
   const favIds = watchedValues.favourite_movie_ids ?? []
 
-  function toggleFav(id: string) {
+  function toggleFav(id: number) {
     const current = favIds
     if (current.includes(id)) {
       setValue('favourite_movie_ids', current.filter(x => x !== id))
@@ -84,7 +84,7 @@ export default function Onboarding() {
                 <div>
                   <p className="font-display text-3xl text-ink">{user?.display_name ?? '—'}</p>
                   <p className="font-meta text-muted mt-1">
-                    {[watchedValues.age_group, watchedValues.occupation].filter(Boolean).join(' · ') || '—'}
+                    {[AGE_GROUPS.find(a => a.value === watchedValues.age_group)?.label, watchedValues.occupation].filter(Boolean).join(' · ') || '—'}
                   </p>
                 </div>
               }
@@ -104,9 +104,9 @@ export default function Onboarding() {
               <p className="font-label text-bougainvillea mb-4">01 · Age Group</p>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 {AGE_GROUPS.map(age => (
-                  <label key={age} className="flex items-center gap-3 cursor-pointer min-h-[44px]">
-                    <input type="radio" value={age} className="accent-bougainvillea w-4 h-4" {...register('age_group')} />
-                    <span className="font-archivo text-sm text-ink font-semibold">{age}</span>
+                  <label key={age.value} className="flex items-center gap-3 cursor-pointer min-h-[44px]">
+                    <input type="radio" value={age.value} className="accent-bougainvillea w-4 h-4" {...register('age_group')} />
+                    <span className="font-archivo text-sm text-ink font-semibold">{age.label}</span>
                   </label>
                 ))}
               </div>
@@ -125,7 +125,7 @@ export default function Onboarding() {
                     className="bg-transparent border-b border-ink text-ink font-archivo text-base py-2 outline-none focus:border-bougainvillea appearance-none cursor-pointer"
                     {...register('gender')}
                   >
-                    {GENDERS.map(g => <option key={g} value={g}>{g}</option>)}
+                    {GENDERS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">

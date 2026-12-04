@@ -1,15 +1,66 @@
 import type { Movie } from '@/api/types'
 
-export const AGE_GROUPS = ['Under 18', '18–24', '25–34', '35–44', '45–49', '50+'] as const
-export const GENDERS = ['Prefer not to say', 'Woman', 'Man', 'Non-binary', 'Other'] as const
-export const OCCUPATIONS = ['Student', 'Scientist', 'Engineer', 'Teacher', 'Artist', 'Healthcare', 'Business', 'Other'] as const
-export const GENRES = ['Sci-Fi', 'Comedy', 'Thriller', 'Romance', 'Drama', 'Animation', 'Horror', 'Documentary', 'Adventure', 'Crime', 'Fantasy', 'War'] as const
+// Values MUST match backend constants (app/constants.py slugs / CHECK constraints)
 
+export const AGE_GROUPS = [
+  { value: 'under_18', label: 'Under 18' },
+  { value: '18_24',    label: '18–24' },
+  { value: '25_34',    label: '25–34' },
+  { value: '35_44',    label: '35–44' },
+  { value: '45_49',    label: '45–49' },
+  { value: '50_plus',  label: '50+' },
+] as const
+
+export const AGE_GROUP_VALUES = AGE_GROUPS.map(a => a.value)
+export const AGE_GROUP_LABELS = AGE_GROUPS.map(a => a.label)
+
+export const GENDERS = [
+  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+  { value: 'female',            label: 'Woman' },
+  { value: 'male',              label: 'Man' },
+] as const
+
+export const GENDER_VALUES = GENDERS.map(g => g.value)
+
+// All 21 ML1M occupation labels
+export const OCCUPATIONS = [
+  'other',
+  'academic/educator',
+  'artist',
+  'clerical/admin',
+  'college/grad student',
+  'customer service',
+  'doctor/health care',
+  'executive/managerial',
+  'farmer',
+  'homemaker',
+  'K-12 student',
+  'lawyer',
+  'programmer',
+  'retired',
+  'sales/marketing',
+  'scientist',
+  'self-employed',
+  'technician/engineer',
+  'tradesman/craftsman',
+  'unemployed',
+  'writer',
+] as const
+
+// All 18 ML1M canonical genres
+export const GENRES = [
+  'Action', 'Adventure', 'Animation', "Children's", 'Comedy', 'Crime',
+  'Documentary', 'Drama', 'Fantasy', 'Film-Noir', 'Horror', 'Musical',
+  'Mystery', 'Romance', 'Sci-Fi', 'Thriller', 'War', 'Western',
+] as const
+
+// Featured films using real MovieLens 1M movie IDs (integer).
+// IDs reference backend/data/ml-1m/movies.dat.
 export const FEATURED_FILMS: Movie[] = [
-  { id: '1', title: 'Arrival', year: 2016, genres: ['Sci-Fi'] },
-  { id: 'alien', title: 'Alien', year: 1979, genres: ['Sci-Fi'] },
-  { id: '11', title: 'Amélie', year: 2001, genres: ['Romance'] },
-  { id: '6f', title: 'Fargo', year: 1996, genres: ['Crime'] },
-  { id: '9h', title: 'Heat', year: 1995, genres: ['Thriller'] },
-  { id: '15u', title: 'Up', year: 2009, genres: ['Animation'] },
+  { id: 1,    title: 'Toy Story',                   year: 1995, genres: ['Animation', "Children's", 'Comedy'] },
+  { id: 2571, title: 'The Matrix',                  year: 1999, genres: ['Action', 'Sci-Fi', 'Thriller'] },
+  { id: 296,  title: 'Pulp Fiction',                year: 1994, genres: ['Crime', 'Drama'] },
+  { id: 589,  title: 'Terminator 2: Judgment Day',  year: 1991, genres: ['Action', 'Sci-Fi', 'Thriller'] },
+  { id: 1198, title: 'Raiders of the Lost Ark',     year: 1981, genres: ['Action', 'Adventure'] },
+  { id: 1270, title: 'Back to the Future',          year: 1985, genres: ['Comedy', 'Sci-Fi'] },
 ]

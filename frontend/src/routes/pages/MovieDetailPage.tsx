@@ -15,22 +15,22 @@ export default function MovieDetailPage() {
 
   const { data: movie, isLoading, isError } = useQuery({
     queryKey: ['movie', id],
-    queryFn: () => api.getMovie(id!),
+    queryFn: () => api.getMovie(parseInt(id!)),
     enabled: !!id,
   })
 
   const { data: similar } = useQuery({
     queryKey: ['similar', id],
-    queryFn: () => api.getSimilarMovies(id!),
+    queryFn: () => api.getSimilarMovies(parseInt(id!)),
     enabled: !!id,
   })
 
   const watchlistMutation = useMutation({
-    mutationFn: () => api.postInteraction({ movie_id: id!, type: 'watchlist', value: true }),
+    mutationFn: () => api.postInteraction({ movie_id: parseInt(id!), type: 'watchlist' }),
   })
 
   const rateMutation = useMutation({
-    mutationFn: (value: number) => api.postInteraction({ movie_id: id!, type: 'rate', value }),
+    mutationFn: (value: number) => api.postInteraction({ movie_id: parseInt(id!), type: 'rate', value }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['similar', id] }) },
   })
 

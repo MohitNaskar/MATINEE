@@ -32,9 +32,9 @@ export default function RatingsPage() {
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ ratingId, value }: { ratingId: string; value: number }) =>
-      api.putRating(ratingId, value),
-    onMutate: async ({ ratingId, value }) => {
+    mutationFn: ({ movieId, value }: { movieId: number; value: number }) =>
+      api.putRating(movieId, value),
+    onMutate: async ({ movieId, value }) => {
       await qc.cancelQueries({ queryKey })
       const snapshot = qc.getQueryData<InfiniteData<RatingsPage>>(queryKey)
       qc.setQueryData<InfiniteData<RatingsPage>>(queryKey, old => {
@@ -44,7 +44,7 @@ export default function RatingsPage() {
           pages: old.pages.map(page => ({
             ...page,
             items: page.items.map(item =>
-              item.id === ratingId ? { ...item, value } : item
+              item.movie_id === movieId ? { ...item, value } : item
             ),
           })),
         }
@@ -59,8 +59,8 @@ export default function RatingsPage() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (ratingId: string) => api.deleteRating(ratingId),
-    onMutate: async ratingId => {
+    mutationFn: (movieId: number) => api.deleteRating(movieId),
+    onMutate: async movieId => {
       await qc.cancelQueries({ queryKey })
       const snapshot = qc.getQueryData<InfiniteData<RatingsPage>>(queryKey)
       qc.setQueryData<InfiniteData<RatingsPage>>(queryKey, old => {
@@ -69,7 +69,7 @@ export default function RatingsPage() {
           ...old,
           pages: old.pages.map(page => ({
             ...page,
-            items: page.items.filter(item => item.id !== ratingId),
+            items: page.items.filter(item => item.movie_id !== movieId),
             total: Math.max(0, page.total - 1),
           })),
         }
@@ -175,7 +175,7 @@ export default function RatingsPage() {
                   <div className="flex items-center gap-4">
                     <RadioGroup.Root
                       value={String(rating.value)}
-                      onValueChange={val => updateMutation.mutate({ ratingId: rating.id, value: Number(val) })}
+                      onValueChange={val => updateMutation.mutate({ movieId: rating.movie_id, value: Number(val) })}
                       className="flex gap-1"
                       aria-label="Your rating"
                     >
@@ -197,7 +197,7 @@ export default function RatingsPage() {
 
                     <button
                       type="button"
-                      onClick={() => deleteMutation.mutate(rating.id)}
+                      onClick={() => deleteMutation.mutate(rating.movie_id)}
                       disabled={deleteMutation.isPending}
                       aria-label={`Remove rating for ${rating.movie_title}`}
                       className="font-label text-xs text-muted hover:text-bougainvillea transition-colors disabled:opacity-40 min-h-[44px] flex items-center px-2"
