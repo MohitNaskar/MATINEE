@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { NavBar } from '@/components/NavBar'
 import { FormField, TextAreaField } from '@/components/FormField'
+import { LeaveDialog } from '@/components/LeaveDialog'
+import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard'
 import { api } from '@/api/client'
 
 const TOPICS = ['General enquiry', 'Technical issue', 'Account question', 'Privacy request', 'Other']
@@ -25,7 +27,7 @@ export default function ContactPage() {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Fields>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -36,6 +38,8 @@ export default function ContactPage() {
       _hp: '',
     },
   })
+
+  const blocker = useUnsavedChangesGuard(isDirty)
 
   const mutation = useMutation({
     mutationFn: (data: Fields) =>
@@ -137,10 +141,14 @@ export default function ContactPage() {
                 </p>
               )}
 
+              <span className="sr-only" aria-live="polite" aria-atomic="true">
+                {mutation.isPending ? 'Sending your message…' : ''}
+              </span>
               <button
                 type="submit"
                 disabled={mutation.isPending}
-                className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:opacity-90 transition-opacity disabled:opacity-60"
+                aria-busy={mutation.isPending}
+                className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:opacity-90 transition-opacity disabled:opacity-60 min-w-[160px]"
               >
                 {mutation.isPending ? 'Sending…' : 'Send message'}
               </button>
@@ -148,6 +156,12 @@ export default function ContactPage() {
           )}
         </div>
       </main>
+
+      <LeaveDialog
+        open={blocker.state === 'blocked'}
+        onKeep={() => blocker.reset?.()}
+        onLeave={() => blocker.proceed?.()}
+      />
     </div>
   )
 }

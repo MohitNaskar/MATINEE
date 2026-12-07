@@ -7,6 +7,8 @@ import { api } from '@/api/client'
 import { NavBar } from '@/components/NavBar'
 import { FormField } from '@/components/FormField'
 import { TicketStub } from '@/components/TicketStub'
+import { LeaveDialog } from '@/components/LeaveDialog'
+import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard'
 
 const schema = z.object({
   display_name: z.string().min(1, 'Required').max(50, 'Max 50 characters'),
@@ -32,11 +34,17 @@ type FormData = z.infer<typeof schema>
 export default function Signup() {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) })
+  const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) })
+
+  const values = watch()
+  const isDirty = !!(values.display_name || values.username || values.email || values.password || values.confirm_password)
+
+  const blocker = useUnsavedChangesGuard(isDirty)
 
   const mutation = useMutation({
     mutationFn: (d: FormData) => api.signup({ display_name: d.display_name, username: d.username, email: d.email, password: d.password }),
     onSuccess: (user) => {
+      reset() // clears all fields including passwords BEFORE navigate
       qc.setQueryData(['me'], user)
       navigate('/onboarding')
     },
@@ -147,9 +155,13 @@ export default function Signup() {
                 </p>
               )}
 
+              <span className="sr-only" aria-live="polite" aria-atomic="true">
+                {mutation.isPending ? 'Creating your account…' : ''}
+              </span>
               <button
                 type="submit"
                 disabled={mutation.isPending}
+                aria-busy={mutation.isPending}
                 className="w-full bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide py-4 hover:opacity-90 disabled:opacity-60 transition-opacity"
               >
                 {mutation.isPending ? 'Creating…' : 'Create Account and Continue'}
@@ -165,6 +177,12 @@ export default function Signup() {
           </div>
         </div>
       </main>
+
+      <LeaveDialog
+        open={blocker.state === 'blocked'}
+        onKeep={() => blocker.reset?.()}
+        onLeave={() => blocker.proceed?.()}
+      />
     </div>
   )
 }

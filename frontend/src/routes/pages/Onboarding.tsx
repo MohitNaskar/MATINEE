@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm, Controller } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -7,8 +7,12 @@ import { NavBar } from '@/components/NavBar'
 import { TicketStub } from '@/components/TicketStub'
 import { Poster } from '@/components/Poster'
 import { TextAreaField } from '@/components/FormField'
+import { LeaveDialog } from '@/components/LeaveDialog'
+import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard'
 import { AGE_GROUPS, GENDERS, OCCUPATIONS, GENRES, FEATURED_FILMS } from '@/lib/profileConstants'
 import type { Movie } from '@/api/types'
+
+const DRAFT_KEY = 'matinee:onboarding-draft'
 
 interface FormValues {
   age_group: string
@@ -19,22 +23,94 @@ interface FormValues {
   description: string
 }
 
+const DEFAULT_VALUES: FormValues = {
+  age_group: '',
+  gender: 'prefer_not_to_say',
+  occupation: '',
+  genres: [],
+  favourite_movie_ids: [],
+  description: '',
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
 export default function Onboarding() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { data: user } = useQuery({ queryKey: ['me'], queryFn: api.getMe })
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<Movie[]>([])
+  const [isSearching, setIsSearching] = useState(false)
 
-  const { register, handleSubmit, watch, control, setValue } = useForm<FormValues>({
-    defaultValues: { age_group: '', gender: 'prefer_not_to_say', occupation: '', genres: [], favourite_movie_ids: [], description: '' },
+  const [displayedFilms, setDisplayedFilms] = useState<Movie[]>(() => shuffle(FEATURED_FILMS).slice(0, 6))
+  const [enrichedFilms, setEnrichedFilms] = useState<Movie[]>([])
+  const [filmsFadeIn, setFilmsFadeIn] = useState(true)
+
+  const favIdsRef = useRef<number[]>([])
+  const enrichedFilmsRef = useRef<Movie[]>([])
+
+  useEffect(() => {
+    Promise.all(displayedFilms.map(f => api.getMovie(f.id))).then(setEnrichedFilms).catch(() => setEnrichedFilms(displayedFilms))
+  }, [displayedFilms])
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setFilmsFadeIn(false)
+      setTimeout(() => {
+        const pinned = enrichedFilmsRef.current.filter(f => favIdsRef.current.includes(f.id))
+        const newSlots = shuffle(FEATURED_FILMS.filter(f => !favIdsRef.current.includes(f.id))).slice(0, 6 - pinned.length)
+        setDisplayedFilms([...pinned, ...newSlots])
+        setFilmsFadeIn(true)
+      }, 300)
+    }, 60_000)
+    return () => clearInterval(id)
+  }, [])
+
+  const { register, handleSubmit, watch, control, setValue, reset, formState: { isDirty } } = useForm<FormValues>({
+    defaultValues: DEFAULT_VALUES,
   })
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  // Restore draft from sessionStorage on mount
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY)
+      if (raw) {
+        const draft = JSON.parse(raw) as Partial<FormValues>
+        reset({ ...DEFAULT_VALUES, ...draft })
+      }
+    } catch { /* corrupted — ignore */ }
+  }, [reset])
 
   const watchedValues = watch()
+
+  // Debounced draft save (400ms) — never persists password fields (none exist on this form)
+  const draftSaveValues = useCallback(() => {
+    const { age_group, gender, occupation, genres, favourite_movie_ids, description } = watchedValues
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ age_group, gender, occupation, genres, favourite_movie_ids, description }))
+    } catch { /* storage full — ignore */ }
+  }, [watchedValues])
+
+  useEffect(() => {
+    const id = setTimeout(draftSaveValues, 400)
+    return () => clearTimeout(id)
+  }, [draftSaveValues])
+
+  const blocker = useUnsavedChangesGuard(isDirty)
 
   const mutation = useMutation({
     mutationFn: (d: FormValues) => api.updateProfile({ ...d }),
     onSuccess: () => {
+      sessionStorage.removeItem(DRAFT_KEY)
+      reset(DEFAULT_VALUES) // mark clean BEFORE navigate so guard doesn't fire
       qc.invalidateQueries({ queryKey: ['me'] })
       void navigate('/dashboard')
     },
@@ -42,11 +118,18 @@ export default function Onboarding() {
 
   async function handleSearch() {
     if (!searchQuery.trim()) return
-    const results = await api.searchMovies(searchQuery)
-    setSearchResults(results)
+    setIsSearching(true)
+    try {
+      const results = await api.searchMovies(searchQuery)
+      setSearchResults(results)
+    } finally {
+      setIsSearching(false)
+    }
   }
 
   const favIds = watchedValues.favourite_movie_ids ?? []
+  favIdsRef.current = favIds
+  enrichedFilmsRef.current = enrichedFilms
 
   function toggleFav(id: number) {
     const current = favIds
@@ -57,7 +140,7 @@ export default function Onboarding() {
     }
   }
 
-  const allFilms = [...FEATURED_FILMS, ...searchResults.filter(r => !FEATURED_FILMS.find(f => f.id === r.id))]
+  const allFilms = [...enrichedFilms, ...searchResults.filter(r => !enrichedFilms.find(f => f.id === r.id))]
 
   return (
     <div className="flex-1 bg-cream flex flex-col">
@@ -178,7 +261,10 @@ export default function Onboarding() {
             {/* 04 Films */}
             <section>
               <p className="font-label text-bougainvillea mb-4">04 · Films You Love (pick up to 5)</p>
-              <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory">
+              <div ref={scrollRef} className={`flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory transition-opacity duration-300 ${filmsFadeIn ? 'opacity-100' : 'opacity-0'}`}>
+                {allFilms.length === 0 && (
+                  <p className="font-archivo text-sm text-muted py-4">No results — try another title.</p>
+                )}
                 {allFilms.map(film => {
                   const selected = favIds.includes(film.id)
                   return (
@@ -193,7 +279,7 @@ export default function Onboarding() {
                       {selected && (
                         <span className="absolute top-1 left-1 z-10 bg-bougainvillea text-cream w-5 h-5 flex items-center justify-center text-xs">✓</span>
                       )}
-                      <Poster id={film.id} title={film.title} year={film.year} size="sm" />
+                      <Poster id={film.id} title={film.title} year={film.year} posterUrl={film.poster_url} size="sm" />
                     </button>
                   )
                 })}
@@ -214,10 +300,20 @@ export default function Onboarding() {
                   <button
                     type="button"
                     onClick={() => void handleSearch()}
-                    className="font-label text-bougainvillea text-xs hover:underline"
+                    disabled={isSearching}
+                    className="font-label text-bougainvillea text-xs hover:underline disabled:opacity-50"
                   >
-                    Search
+                    {isSearching ? 'Searching…' : 'Search'}
                   </button>
+                  {searchResults.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => { setSearchResults([]); setSearchQuery('') }}
+                      className="font-label text-muted text-xs hover:underline"
+                    >
+                      Clear
+                    </button>
+                  )}
                 </div>
               </div>
             </section>
@@ -246,14 +342,23 @@ export default function Onboarding() {
               <button
                 type="submit"
                 disabled={mutation.isPending}
-                className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-4 hover:opacity-90 disabled:opacity-60 transition-opacity"
+                aria-busy={mutation.isPending}
+                className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-4 hover:opacity-90 disabled:opacity-60 transition-opacity min-w-[280px]"
               >
-                {mutation.isPending ? 'Saving…' : 'Save Profile and Open My Programme'}
+                <span aria-live="polite" aria-atomic="true">
+                  {mutation.isPending ? 'Saving…' : 'Save Profile and Open My Programme'}
+                </span>
               </button>
             </div>
           </form>
         </div>
       </main>
+
+      <LeaveDialog
+        open={blocker.state === 'blocked'}
+        onKeep={() => blocker.reset?.()}
+        onLeave={() => blocker.proceed?.()}
+      />
     </div>
   )
 }

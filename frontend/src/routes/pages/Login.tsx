@@ -113,9 +113,13 @@ export default function Login() {
                 </p>
               )}
 
+              <span className="sr-only" aria-live="polite" aria-atomic="true">
+                {mutation.isPending ? 'Signing in…' : ''}
+              </span>
               <button
                 type="submit"
                 disabled={mutation.isPending}
+                aria-busy={mutation.isPending}
                 className="w-full bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide py-4 hover:opacity-90 disabled:opacity-60 transition-opacity"
               >
                 {mutation.isPending ? 'Signing in…' : 'Sign In'}

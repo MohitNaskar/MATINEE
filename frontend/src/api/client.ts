@@ -129,6 +129,9 @@ export const api = {
   searchMovies: (q: string) =>
     USE_MOCK ? mockApi.searchMovies(q) : req<Movie[]>('/api/movies/search?q=' + encodeURIComponent(q)),
 
+  getFeaturedMovies: (limit = 20) =>
+    req<Movie[]>(`/api/movies?limit=${limit}&has_poster=true`),
+
   postInteraction: (p: InteractionPayload) =>
     USE_MOCK ? mockApi.postInteraction(p) : req<void>('/api/interactions', { method: 'POST', body: JSON.stringify(p) }),
 
