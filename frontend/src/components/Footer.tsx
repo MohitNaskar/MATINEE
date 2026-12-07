@@ -144,9 +144,9 @@ export function Footer({ variant = 'full' }: FooterProps) {
                   </Link>
                 </li>
                 <li>
-                  <a href="/#how-it-works" className="font-archivo text-sm font-semibold text-ink underline-offset-2 hover:underline min-h-[44px] flex items-center">
+                  <Link to="/how-it-works" className="font-archivo text-sm font-semibold text-ink underline-offset-2 hover:underline min-h-[44px] flex items-center">
                     How it works
-                  </a>
+                  </Link>
                 </li>
               </ul>
             </nav>

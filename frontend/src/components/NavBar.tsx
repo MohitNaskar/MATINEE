@@ -29,13 +29,13 @@ export function NavBar({ user, variant = 'landing', stepLabel, backLabel, backTo
             ← {backLabel ?? 'Back'}
           </Link>
         ) : (
-          <Link to="/" className="font-display text-lg tracking-tight text-ink">
+          <Link to={variant === 'app' ? '/dashboard' : '/'} className="font-display text-lg tracking-tight text-ink">
             MATINÉE
           </Link>
         )}
 
         {variant === 'app' && (
-          <Link to="/" className="font-display text-lg tracking-tight text-ink absolute left-1/2 -translate-x-1/2">
+          <Link to="/dashboard" className="font-display text-lg tracking-tight text-ink absolute left-1/2 -translate-x-1/2">
             MATINÉE
           </Link>
         )}
@@ -43,7 +43,6 @@ export function NavBar({ user, variant = 'landing', stepLabel, backLabel, backTo
         <div className="flex items-center gap-6">
           {variant === 'landing' && (
             <>
-              <a href="#how-it-works" className="font-archivo text-sm text-ink hover:text-bougainvillea">How it works</a>
               <Link to="/login" className="font-archivo text-sm text-ink hover:text-bougainvillea">Sign in</Link>
               <Link to="/signup" className="bg-bougainvillea text-cream font-archivo font-semibold text-sm px-5 py-2 uppercase tracking-wide hover:opacity-90">JOIN</Link>
             </>
@@ -60,12 +59,17 @@ export function NavBar({ user, variant = 'landing', stepLabel, backLabel, backTo
             <>
               <Link to="/dashboard" className="font-archivo text-sm text-ink hover:text-bougainvillea">Programme</Link>
               <Link to="/ratings" className="font-archivo text-sm text-ink hover:text-bougainvillea">My ratings</Link>
-              <button
-                onClick={() => void handleLogout()}
+              <Link
+                to="/settings"
                 className="border border-ink font-label text-ink px-3 py-1 hover:bg-ink hover:text-cream transition-colors"
-                aria-label="Account menu"
               >
                 {user.username ?? user.display_name}
+              </Link>
+              <button
+                onClick={() => void handleLogout()}
+                className="font-archivo text-sm text-ink hover:text-bougainvillea"
+              >
+                Sign out
               </button>
             </>
           )}

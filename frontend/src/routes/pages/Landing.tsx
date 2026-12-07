@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { NavBar } from '@/components/NavBar'
 import { TicketStub } from '@/components/TicketStub'
@@ -54,11 +54,15 @@ function PosterCycler({ movies }: { movies: Movie[] }) {
 }
 
 export default function Landing() {
+  const { data: user, isLoading } = useQuery({ queryKey: ['me'], queryFn: api.getMe })
+
   const { data: movies } = useQuery({
     queryKey: ['featured-movies'],
     queryFn: () => api.getFeaturedMovies(20),
     staleTime: Infinity,
   })
+
+  if (!isLoading && user) return <Navigate to="/dashboard" replace />
 
   const withPosters = movies?.filter(m => m.poster_url) ?? []
 

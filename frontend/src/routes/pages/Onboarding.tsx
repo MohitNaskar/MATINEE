@@ -114,9 +114,11 @@ export default function Onboarding() {
     }),
     onSuccess: () => {
       sessionStorage.removeItem(DRAFT_KEY)
-      reset(DEFAULT_VALUES) // mark clean BEFORE navigate so guard doesn't fire
-      qc.invalidateQueries({ queryKey: ['me'] })
-      void navigate('/dashboard')
+      reset(DEFAULT_VALUES)
+      qc.setQueryData(['me'], (old: { profile_complete: boolean } | null | undefined) =>
+        old ? { ...old, profile_complete: true } : old
+      )
+      setTimeout(() => navigate('/dashboard'), 0)
     },
   })
 

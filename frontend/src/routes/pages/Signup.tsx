@@ -34,19 +34,16 @@ type FormData = z.infer<typeof schema>
 export default function Signup() {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) })
-
-  const values = watch()
-  const isDirty = !!(values.display_name || values.username || values.email || values.password || values.confirm_password)
+  const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm<FormData>({ resolver: zodResolver(schema) })
 
   const blocker = useUnsavedChangesGuard(isDirty)
 
   const mutation = useMutation({
     mutationFn: (d: FormData) => api.signup({ display_name: d.display_name, username: d.username, email: d.email, password: d.password }),
     onSuccess: (user) => {
-      reset() // clears all fields including passwords BEFORE navigate
+      reset() // clears all fields including passwords, marks form clean
       qc.setQueryData(['me'], user)
-      navigate('/onboarding')
+      setTimeout(() => navigate('/onboarding'), 0) // defer until after re-render so guard is inactive
     },
   })
 

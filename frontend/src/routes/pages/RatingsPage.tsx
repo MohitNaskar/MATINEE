@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import * as RadioGroup from '@radix-ui/react-radio-group'
-import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient, useQuery, type InfiniteData } from '@tanstack/react-query'
 import { NavBar } from '@/components/NavBar'
 import { TicketStub } from '@/components/TicketStub'
 import { api } from '@/api/client'
@@ -12,6 +12,7 @@ const GENRES = ['Sci-Fi', 'Thriller', 'Drama', 'Romance', 'Animation', 'Horror',
 export default function RatingsPage() {
   const qc = useQueryClient()
   const { showToast } = useToast()
+  const { data: user } = useQuery({ queryKey: ['me'], queryFn: api.getMe })
   const [sort, setSort] = useState<RatingsSortOrder>('recent')
   const [genreFilter, setGenreFilter] = useState('')
 
@@ -96,7 +97,7 @@ export default function RatingsPage() {
 
   return (
     <div className="flex-1 bg-cream flex flex-col">
-      <NavBar variant="app" />
+      <NavBar variant="app" user={user ?? undefined} />
 
       <main id="main-content" className="flex-1 px-6 md:px-12 py-12">
         <div className="max-w-6xl mx-auto">
