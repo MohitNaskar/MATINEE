@@ -15,6 +15,7 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const TermsPage = lazy(() => import('./pages/TermsPage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
+const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage'))
 
 function PageLoader() {
   return (
@@ -61,6 +62,7 @@ const router = createBrowserRouter([
       { path: '/terms', element: <TermsPage /> },
       { path: '/privacy', element: <PrivacyPage /> },
       { path: '/contact', element: <ContactPage /> },
+      { path: '/how-it-works', element: <HowItWorksPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },
