@@ -36,6 +36,7 @@ def list_movies(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
     genre: Optional[str] = None,
+    has_poster: Optional[bool] = None,
     db: Session = Depends(get_db),
 ):
     stmt = select(Movie).order_by(Movie.id).offset(offset).limit(limit)
@@ -43,6 +44,8 @@ def list_movies(
         stmt = stmt.where(
             func.cast(Movie.genres, __import__("sqlalchemy").Text).contains(genre)
         )
+    if has_poster:
+        stmt = stmt.where(Movie.poster_path.isnot(None))
     return db.scalars(stmt).all()
 
 

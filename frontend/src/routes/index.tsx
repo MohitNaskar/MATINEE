@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider, Outlet } from 'react-router-dom'
 import { ProtectedRoute } from './ProtectedRoute'
 import { Footer } from '@/components/Footer'
 
@@ -33,67 +33,54 @@ function RootLayout({ variant }: { variant: 'full' | 'compact' }) {
   )
 }
 
-export function AppRouter() {
-  return (
-    <BrowserRouter>
+const router = createBrowserRouter([
+  {
+    element: (
       <Suspense fallback={<PageLoader />}>
-        <Routes>
-          {/* Full footer: landing, dashboard, movie detail, ratings, settings, legal, 404 */}
-          <Route element={<RootLayout variant="full" />}>
-            <Route path="/" element={<Landing />} />
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <DashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/movie/:id"
-              element={
-                <ProtectedRoute>
-                  <MovieDetailPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/ratings"
-              element={
-                <ProtectedRoute>
-                  <RatingsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/settings"
-              element={
-                <ProtectedRoute>
-                  <SettingsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="/terms" element={<TermsPage />} />
-            <Route path="/privacy" element={<PrivacyPage />} />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="*" element={<NotFound />} />
-          </Route>
-
-          {/* Compact footer: auth + onboarding */}
-          <Route element={<RootLayout variant="compact" />}>
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/login" element={<Login />} />
-            <Route
-              path="/onboarding"
-              element={
-                <ProtectedRoute>
-                  <Onboarding />
-                </ProtectedRoute>
-              }
-            />
-          </Route>
-        </Routes>
+        <RootLayout variant="full" />
       </Suspense>
-    </BrowserRouter>
-  )
+    ),
+    children: [
+      { path: '/', element: <Landing /> },
+      {
+        path: '/dashboard',
+        element: <ProtectedRoute><DashboardPage /></ProtectedRoute>,
+      },
+      {
+        path: '/movie/:id',
+        element: <ProtectedRoute><MovieDetailPage /></ProtectedRoute>,
+      },
+      {
+        path: '/ratings',
+        element: <ProtectedRoute><RatingsPage /></ProtectedRoute>,
+      },
+      {
+        path: '/settings',
+        element: <ProtectedRoute><SettingsPage /></ProtectedRoute>,
+      },
+      { path: '/terms', element: <TermsPage /> },
+      { path: '/privacy', element: <PrivacyPage /> },
+      { path: '/contact', element: <ContactPage /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+  {
+    element: (
+      <Suspense fallback={<PageLoader />}>
+        <RootLayout variant="compact" />
+      </Suspense>
+    ),
+    children: [
+      { path: '/signup', element: <Signup /> },
+      { path: '/login', element: <Login /> },
+      {
+        path: '/onboarding',
+        element: <ProtectedRoute><Onboarding /></ProtectedRoute>,
+      },
+    ],
+  },
+])
+
+export function AppRouter() {
+  return <RouterProvider router={router} />
 }

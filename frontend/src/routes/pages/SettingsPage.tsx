@@ -4,10 +4,12 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { NavBar } from '@/components/NavBar'
 import { FormField } from '@/components/FormField'
+import { LeaveDialog } from '@/components/LeaveDialog'
+import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard'
 import { useToast } from '@/components/Toast'
 import { api } from '@/api/client'
 
@@ -22,20 +24,23 @@ const profileSchema = z.object({
 })
 type ProfileFields = z.infer<typeof profileSchema>
 
-function ProfileTab() {
+function ProfileTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const qc = useQueryClient()
   const { showToast } = useToast()
   const { data: user } = useQuery({ queryKey: ['me'], queryFn: api.getMe })
 
-  const { register, handleSubmit, formState: { errors, isDirty } } = useForm<ProfileFields>({
+  const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm<ProfileFields>({
     resolver: zodResolver(profileSchema),
     values: { display_name: user?.display_name ?? '', username: user?.username ?? '' },
   })
+
+  useEffect(() => { onDirtyChange(isDirty) }, [isDirty, onDirtyChange])
 
   const mutation = useMutation({
     mutationFn: api.patchMe,
     onSuccess: data => {
       qc.setQueryData(['me'], data)
+      reset({ display_name: data.display_name, username: data.username })
       showToast({ title: 'Saved', description: 'Your profile has been updated.' })
     },
     onError: () => showToast({ title: 'Could not save', variant: 'error' }),
@@ -59,10 +64,14 @@ function ProfileTab() {
         error={errors.username?.message}
         {...register('username')}
       />
+      <span className="sr-only" aria-live="polite" aria-atomic="true">
+        {mutation.isPending ? 'Saving profile…' : ''}
+      </span>
       <button
         type="submit"
         disabled={!isDirty || mutation.isPending}
-        className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:opacity-90 transition-opacity disabled:opacity-50"
+        aria-busy={mutation.isPending}
+        className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:opacity-90 transition-opacity disabled:opacity-50 min-w-[160px]"
       >
         {mutation.isPending ? 'Saving…' : 'Save changes'}
       </button>
@@ -90,7 +99,7 @@ const passwordSchema = z.object({
 })
 type PasswordFields = z.infer<typeof passwordSchema>
 
-function AccountTab() {
+function AccountTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const qc = useQueryClient()
   const { showToast } = useToast()
   const { data: user } = useQuery({ queryKey: ['me'], queryFn: api.getMe })
@@ -105,11 +114,14 @@ function AccountTab() {
     defaultValues: { current_password: '', new_password: '' },
   })
 
+  const isDirty = emailForm.formState.isDirty || passwordForm.formState.isDirty
+  useEffect(() => { onDirtyChange(isDirty) }, [isDirty, onDirtyChange])
+
   const emailMutation = useMutation({
     mutationFn: api.updateEmail,
     onSuccess: data => {
       qc.setQueryData(['me'], data)
-      emailForm.setValue('current_password', '')
+      emailForm.reset({ email: data.email, current_password: '' })
       showToast({ title: 'Email updated' })
     },
     onError: () => showToast({ title: 'Could not update email', variant: 'error' }),
@@ -164,10 +176,14 @@ function AccountTab() {
             error={emailForm.formState.errors.current_password?.message}
             {...emailForm.register('current_password')}
           />
+          <span className="sr-only" aria-live="polite" aria-atomic="true">
+            {emailMutation.isPending ? 'Updating email…' : ''}
+          </span>
           <button
             type="submit"
             disabled={emailMutation.isPending}
-            className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-6 py-2.5 hover:opacity-90 transition-opacity disabled:opacity-50 text-sm"
+            aria-busy={emailMutation.isPending}
+            className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-6 py-2.5 hover:opacity-90 transition-opacity disabled:opacity-50 text-sm min-w-[140px]"
           >
             {emailMutation.isPending ? 'Updating…' : 'Update email'}
           </button>
@@ -199,10 +215,14 @@ function AccountTab() {
             error={passwordForm.formState.errors.new_password?.message}
             {...passwordForm.register('new_password')}
           />
+          <span className="sr-only" aria-live="polite" aria-atomic="true">
+            {passwordMutation.isPending ? 'Updating password…' : ''}
+          </span>
           <button
             type="submit"
             disabled={passwordMutation.isPending}
-            className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-6 py-2.5 hover:opacity-90 transition-opacity disabled:opacity-50 text-sm"
+            aria-busy={passwordMutation.isPending}
+            className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-6 py-2.5 hover:opacity-90 transition-opacity disabled:opacity-50 text-sm min-w-[160px]"
           >
             {passwordMutation.isPending ? 'Updating…' : 'Update password'}
           </button>
@@ -217,11 +237,15 @@ function AccountTab() {
         <p className="font-archivo text-sm text-muted mb-4">
           Download a copy of everything we hold about you: your profile, ratings and interaction history.
         </p>
+        <span className="sr-only" aria-live="polite" aria-atomic="true">
+          {exportMutation.isPending ? 'Preparing your data export…' : ''}
+        </span>
         <button
           type="button"
           onClick={() => exportMutation.mutate()}
           disabled={exportMutation.isPending}
-          className="border border-ink text-ink font-archivo font-semibold uppercase tracking-wide px-6 py-2.5 hover:bg-ink hover:text-cream transition-colors disabled:opacity-50 text-sm"
+          aria-busy={exportMutation.isPending}
+          className="border border-ink text-ink font-archivo font-semibold uppercase tracking-wide px-6 py-2.5 hover:bg-ink hover:text-cream transition-colors disabled:opacity-50 text-sm min-w-[180px]"
         >
           {exportMutation.isPending ? 'Preparing…' : 'Download my data'}
         </button>
@@ -252,6 +276,7 @@ function DangerTab() {
   const deleteMutation = useMutation({
     mutationFn: api.deleteAccount,
     onSuccess: async () => {
+      sessionStorage.removeItem('matinee:onboarding-draft')
       qc.clear()
       await navigate('/')
     },
@@ -276,7 +301,14 @@ function DangerTab() {
         <p className="font-archivo text-sm text-ink mb-4">
           Permanently delete your account and all associated data. This action cannot be undone.
         </p>
-        <Dialog.Root open={open} onOpenChange={o => { setOpen(o); if (!o) reset() }}>
+        <Dialog.Root
+          open={open}
+          onOpenChange={o => {
+            if (deleteMutation.isPending) return
+            setOpen(o)
+            if (!o) reset()
+          }}
+        >
           <Dialog.Trigger asChild>
             <button
               type="button"
@@ -288,7 +320,11 @@ function DangerTab() {
 
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 bg-ink/60 z-40" />
-            <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-cream border-2 border-ink p-8 w-full max-w-md z-50 focus:outline-none">
+            <Dialog.Content
+              className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-cream border-2 border-ink p-8 w-full max-w-md z-50 focus:outline-none"
+              onInteractOutside={e => { if (deleteMutation.isPending) e.preventDefault() }}
+              onEscapeKeyDown={e => { if (deleteMutation.isPending) e.preventDefault() }}
+            >
               <Dialog.Title className="font-display text-2xl text-ink mb-2">
                 DELETE ACCOUNT
               </Dialog.Title>
@@ -316,21 +352,25 @@ function DangerTab() {
                 />
 
                 <div className="flex gap-3 pt-2">
+                  <span className="sr-only" aria-live="polite" aria-atomic="true">
+                    {deleteMutation.isPending ? 'Deleting your account…' : ''}
+                  </span>
                   <button
                     type="submit"
                     disabled={deleteMutation.isPending}
-                    className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-6 py-2.5 hover:opacity-90 transition-opacity disabled:opacity-50 text-sm"
+                    aria-busy={deleteMutation.isPending}
+                    className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-6 py-2.5 hover:opacity-90 transition-opacity disabled:opacity-50 text-sm min-w-[160px]"
                   >
                     {deleteMutation.isPending ? 'Deleting…' : 'Confirm delete'}
                   </button>
-                  <Dialog.Close asChild>
-                    <button
-                      type="button"
-                      className="border border-ink text-ink font-archivo font-semibold uppercase tracking-wide px-6 py-2.5 hover:bg-ink hover:text-cream transition-colors text-sm"
-                    >
-                      Cancel
-                    </button>
-                  </Dialog.Close>
+                  <button
+                    type="button"
+                    disabled={deleteMutation.isPending}
+                    onClick={() => { reset(); setOpen(false) }}
+                    className="border border-ink text-ink font-archivo font-semibold uppercase tracking-wide px-6 py-2.5 hover:bg-ink hover:text-cream transition-colors disabled:opacity-50 text-sm"
+                  >
+                    Cancel
+                  </button>
                 </div>
               </form>
             </Dialog.Content>
@@ -343,8 +383,52 @@ function DangerTab() {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+type TabValue = 'profile' | 'account' | 'danger'
+
 export default function SettingsPage() {
   const { data: user } = useQuery({ queryKey: ['me'], queryFn: api.getMe })
+
+  const [activeTab, setActiveTab] = useState<TabValue>('profile')
+  const [pendingTab, setPendingTab] = useState<TabValue | null>(null)
+  const [currentTabDirty, setCurrentTabDirty] = useState(false)
+  const [tabLeaveDialogOpen, setTabLeaveDialogOpen] = useState(false)
+
+  const handleTabDirtyChange = useCallback((dirty: boolean) => {
+    setCurrentTabDirty(dirty)
+  }, [])
+
+  const blocker = useUnsavedChangesGuard(currentTabDirty)
+
+  function requestTabChange(next: string) {
+    if (currentTabDirty) {
+      setPendingTab(next as TabValue)
+      setTabLeaveDialogOpen(true)
+    } else {
+      setActiveTab(next as TabValue)
+    }
+  }
+
+  const leaveDialogOpen = tabLeaveDialogOpen || blocker.state === 'blocked'
+
+  function handleLeaveConfirm() {
+    if (tabLeaveDialogOpen) {
+      setActiveTab(pendingTab!)
+      setPendingTab(null)
+      setCurrentTabDirty(false)
+      setTabLeaveDialogOpen(false)
+    } else {
+      blocker.proceed?.()
+    }
+  }
+
+  function handleLeaveCancel() {
+    if (tabLeaveDialogOpen) {
+      setPendingTab(null)
+      setTabLeaveDialogOpen(false)
+    } else {
+      blocker.reset?.()
+    }
+  }
 
   return (
     <div className="flex-1 bg-cream flex flex-col">
@@ -358,7 +442,7 @@ export default function SettingsPage() {
             </h1>
           </header>
 
-          <Tabs.Root defaultValue="profile">
+          <Tabs.Root value={activeTab} onValueChange={requestTabChange}>
             <Tabs.List
               className="flex border-b border-ink mb-8"
               aria-label="Settings sections"
@@ -375,10 +459,10 @@ export default function SettingsPage() {
             </Tabs.List>
 
             <Tabs.Content value="profile">
-              <ProfileTab />
+              <ProfileTab onDirtyChange={handleTabDirtyChange} />
             </Tabs.Content>
             <Tabs.Content value="account">
-              <AccountTab />
+              <AccountTab onDirtyChange={handleTabDirtyChange} />
             </Tabs.Content>
             <Tabs.Content value="danger">
               <DangerTab />
@@ -386,6 +470,12 @@ export default function SettingsPage() {
           </Tabs.Root>
         </div>
       </main>
+
+      <LeaveDialog
+        open={leaveDialogOpen}
+        onKeep={handleLeaveCancel}
+        onLeave={handleLeaveConfirm}
+      />
     </div>
   )
 }

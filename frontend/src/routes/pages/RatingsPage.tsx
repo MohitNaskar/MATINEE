@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { NavBar } from '@/components/NavBar'
@@ -82,6 +82,14 @@ export default function RatingsPage() {
     },
     onSettled: () => qc.invalidateQueries({ queryKey }),
   })
+
+  const anyPending = updateMutation.isPending || deleteMutation.isPending
+  useEffect(() => {
+    if (!anyPending) return
+    const handler = (e: BeforeUnloadEvent) => { e.preventDefault() }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [anyPending])
 
   const allRatings = data?.pages.flatMap(p => p.items) ?? []
   const totalRatings = data?.pages[0]?.total ?? 0

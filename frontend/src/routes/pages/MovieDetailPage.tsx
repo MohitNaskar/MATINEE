@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { api } from '@/api/client'
 import { NavBar } from '@/components/NavBar'
 import { Poster } from '@/components/Poster'
@@ -33,6 +34,14 @@ export default function MovieDetailPage() {
     mutationFn: (value: number) => api.postInteraction({ movie_id: parseInt(id!), type: 'rate', value }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['similar', id] }) },
   })
+
+  const anyPending = rateMutation.isPending || watchlistMutation.isPending
+  useEffect(() => {
+    if (!anyPending) return
+    const handler = (e: BeforeUnloadEvent) => { e.preventDefault() }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [anyPending])
 
   if (isLoading) {
     return (
@@ -122,16 +131,19 @@ export default function MovieDetailPage() {
             <div className="flex gap-3 flex-wrap">
               <button
                 onClick={() => rateMutation.mutate(5)}
-                className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:opacity-90 min-h-[44px]"
+                disabled={rateMutation.isPending}
+                aria-busy={rateMutation.isPending}
+                className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:opacity-90 min-h-[44px] disabled:opacity-60 min-w-[160px]"
               >
-                Rate this Film
+                {rateMutation.isPending ? 'Rating…' : 'Rate this Film'}
               </button>
               <button
                 onClick={() => watchlistMutation.mutate()}
                 disabled={watchlistMutation.isPending || watchlistMutation.isSuccess}
-                className="border border-ink text-ink font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:bg-ink hover:text-cream transition-colors disabled:opacity-60 min-h-[44px]"
+                aria-busy={watchlistMutation.isPending}
+                className="border border-ink text-ink font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:bg-ink hover:text-cream transition-colors disabled:opacity-60 min-h-[44px] min-w-[180px]"
               >
-                {watchlistMutation.isSuccess ? 'Added ✓' : 'Add to Watchlist'}
+                {watchlistMutation.isSuccess ? 'Added ✓' : watchlistMutation.isPending ? 'Adding…' : 'Add to Watchlist'}
               </button>
             </div>
           </div>

@@ -1,9 +1,67 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { NavBar } from '@/components/NavBar'
 import { TicketStub } from '@/components/TicketStub'
 import { ScoreStamp } from '@/components/ScoreStamp'
+import { api } from '@/api/client'
+import type { Movie } from '@/api/types'
+
+function PosterCycler({ movies }: { movies: Movie[] }) {
+  const [current, setCurrent] = useState(0)
+  const [fading, setFading] = useState(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (movies.length < 2) return
+    timerRef.current = setInterval(() => {
+      setFading(true)
+      setTimeout(() => {
+        setCurrent(i => (i + 1) % movies.length)
+        setFading(false)
+      }, 400)
+    }, 10000)
+    return () => { if (timerRef.current) clearInterval(timerRef.current) }
+  }, [movies.length])
+
+  const movie = movies[current]
+  if (!movie?.poster_url) return null
+
+  return (
+    <div className="relative w-full aspect-[2/3] max-w-[220px] overflow-hidden border border-ink">
+      <img
+        key={movie.id}
+        src={movie.poster_url}
+        alt={movie.title}
+        className="absolute inset-0 w-full h-full object-cover transition-opacity duration-400"
+        style={{ opacity: fading ? 0 : 1 }}
+      />
+      <div className="absolute bottom-0 left-0 right-0 bg-ink/70 px-3 py-2">
+        <p className="font-display text-cream text-sm leading-tight truncate">{movie.title}</p>
+        {movie.year && <p className="font-meta text-cream/70 text-xs">{movie.year}</p>}
+      </div>
+      <div className="absolute top-2 right-2 flex gap-1">
+        {movies.map((_, i) => (
+          <span
+            key={i}
+            className="block w-1 h-1 rounded-full"
+            style={{ backgroundColor: i === current ? '#fff' : 'rgba(255,255,255,0.4)' }}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export default function Landing() {
+  const { data: movies } = useQuery({
+    queryKey: ['featured-movies'],
+    queryFn: () => api.getFeaturedMovies(20),
+    staleTime: Infinity,
+  })
+
+  const withPosters = movies?.filter(m => m.poster_url) ?? []
+
   return (
     <div className="flex-1 bg-cream flex flex-col">
       <NavBar variant="landing" />
@@ -36,7 +94,7 @@ export default function Landing() {
               </div>
             </div>
 
-            <div className="flex justify-center md:justify-end">
+            <div className="flex flex-col items-center md:items-end gap-6">
               <TicketStub
                 topLeft="ADMIT ONE"
                 topRight="NO. 0001"
@@ -57,6 +115,17 @@ export default function Landing() {
                 }
                 className="w-full max-w-md"
               />
+              {withPosters.length > 0 && (
+                <div className="w-full max-w-md flex gap-4 overflow-hidden">
+                  {[0, 1, 2, 3].map(offset => {
+                    const sliceStart = offset * 15
+                    const slice = withPosters.slice(sliceStart, sliceStart + 5)
+                    return slice.length > 0
+                      ? <PosterCycler key={offset} movies={slice} />
+                      : null
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </section>
