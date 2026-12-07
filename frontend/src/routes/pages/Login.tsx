@@ -108,9 +108,17 @@ export default function Login() {
               </div>
 
               {mutation.isError && (
-                <p className="text-bougainvillea text-sm font-archivo" role="alert">
-                  {mutation.error instanceof Error ? mutation.error.message : 'Invalid credentials.'}
-                </p>
+                <div role="alert" className="space-y-2">
+                  <p className="text-bougainvillea text-sm font-archivo">
+                    Invalid email or password.
+                  </p>
+                  <p className="text-sm font-archivo text-ink">
+                    Don't have an account?{' '}
+                    <Link to="/signup" className="underline hover:text-bougainvillea">
+                      Create one
+                    </Link>
+                  </p>
+                </div>
               )}
 
               <span className="sr-only" aria-live="polite" aria-atomic="true">

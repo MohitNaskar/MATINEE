@@ -107,7 +107,11 @@ export default function Onboarding() {
   const blocker = useUnsavedChangesGuard(isDirty)
 
   const mutation = useMutation({
-    mutationFn: (d: FormValues) => api.updateProfile({ ...d }),
+    mutationFn: (d: FormValues) => api.updateProfile({
+      ...d,
+      occupation: d.occupation || undefined,
+      gender: d.gender || undefined,
+    }),
     onSuccess: () => {
       sessionStorage.removeItem(DRAFT_KEY)
       reset(DEFAULT_VALUES) // mark clean BEFORE navigate so guard doesn't fire
