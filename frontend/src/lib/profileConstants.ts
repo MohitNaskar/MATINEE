@@ -71,8 +71,8 @@ export const FEATURED_FILMS: Movie[] = [
   { id: 260,  title: 'Star Wars: Episode IV',       year: 1977, genres: ['Action', 'Adventure', 'Sci-Fi'] },
   { id: 858,  title: 'The Godfather',               year: 1972, genres: ['Crime', 'Drama'] },
   { id: 593,  title: 'The Silence of the Lambs',    year: 1991, genres: ['Drama', 'Thriller'] },
-  { id: 4993, title: 'The Fellowship of the Ring',  year: 2001, genres: ['Action', 'Adventure', 'Fantasy'] },
-  { id: 7153, title: 'The Return of the King',      year: 2003, genres: ['Action', 'Adventure', 'Fantasy'] },
+  { id: 1721, title: 'Titanic',                     year: 1997, genres: ['Drama', 'Romance'] },
+  { id: 2028, title: 'Saving Private Ryan',         year: 1998, genres: ['Action', 'Drama', 'War'] },
   { id: 1136, title: 'Monty Python and Holy Grail', year: 1975, genres: ['Comedy'] },
   { id: 3578, title: 'Gladiator',                   year: 2000, genres: ['Action', 'Drama'] },
 ]
