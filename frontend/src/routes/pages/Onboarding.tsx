@@ -233,30 +233,40 @@ export default function Onboarding() {
 
             {/* 03 Genres */}
             <section>
-              <p className="font-label text-bougainvillea mb-4">03 · Genres You Love</p>
+              <div className="flex items-baseline justify-between mb-4">
+                <p className="font-label text-bougainvillea">03 · Genres You Love</p>
+                <span className="font-label text-muted" style={{ fontSize: '0.625rem' }}>
+                  {watchedValues.genres?.length ?? 0}/5 selected
+                </span>
+              </div>
               <Controller
                 name="genres"
                 control={control}
-                render={({ field }) => (
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {GENRES.map(genre => {
-                      const checked = field.value.includes(genre)
-                      return (
-                        <label key={genre} className="flex items-center gap-3 cursor-pointer min-h-[44px]">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => {
-                              field.onChange(checked ? field.value.filter((g: string) => g !== genre) : [...field.value, genre])
-                            }}
-                            className="accent-bougainvillea w-4 h-4"
-                          />
-                          <span className="font-archivo text-sm text-ink font-semibold">{genre}</span>
-                        </label>
-                      )
-                    })}
-                  </div>
-                )}
+                render={({ field }) => {
+                  const atLimit = field.value.length >= 5
+                  return (
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                      {GENRES.map(genre => {
+                        const checked = field.value.includes(genre)
+                        const disabled = atLimit && !checked
+                        return (
+                          <label key={genre} className={`flex items-center gap-3 min-h-[44px] ${disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={disabled}
+                              onChange={() => {
+                                field.onChange(checked ? field.value.filter((g: string) => g !== genre) : [...field.value, genre])
+                              }}
+                              className="accent-bougainvillea w-4 h-4"
+                            />
+                            <span className="font-archivo text-sm text-ink font-semibold">{genre}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )
+                }}
               />
             </section>
 
