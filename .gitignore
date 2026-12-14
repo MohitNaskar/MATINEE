@@ -19,6 +19,8 @@ frontend/dist/
 
 # Data & model artifacts
 backend/data/
+ml/data/
+ml/mlruns/
 mlruns/
 *.sqlite
 *.db

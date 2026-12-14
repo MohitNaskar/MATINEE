@@ -1,6 +1,7 @@
 """Movie routes."""
 from __future__ import annotations
 
+import logging
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -12,7 +13,11 @@ from app.dependencies import get_optional_user
 from app.errors import AppError, NOT_FOUND
 from app.models import Movie, Rating, User, Watchlist
 from app.schemas import MovieRead, MovieSummary
+from app.schemas.movie import _build_poster_url
+from app.schemas.recommendation import RecommendationMovie
+from app.services.recommender import Recommender, get_recommender
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/movies", tags=["movies"])
 
 
@@ -77,41 +82,59 @@ def get_movie(
     return _enrich_movie(movie, current_user, db)
 
 
-@router.get("/{movie_id}/similar", response_model=list[MovieSummary])
+@router.get("/{movie_id}/similar", response_model=list[RecommendationMovie])
 def get_similar_movies(
     movie_id: int,
     limit: Annotated[int, Query(ge=1, le=20)] = 10,
     db: Session = Depends(get_db),
+    recommender: Recommender = Depends(get_recommender),
+    current_user: Optional[User] = Depends(get_optional_user),
 ):
-    """Return movies that share the most genres with the given movie.
+    """Return movies similar to the given film.
 
-    Falls back to recently added movies if the movie has no genres.
-    Returns up to `limit` results, excluding the requested movie itself.
+    Tries the ML recommender first (FAISS content similarity). Falls back to
+    genre-overlap if the recommender raises, the film has no embedding, or the
+    result is empty. Never returns a 500.
     """
     movie: Movie | None = db.get(Movie, movie_id)
     if movie is None:
         raise AppError(404, NOT_FOUND, f"Movie {movie_id} not found")
 
+    try:
+        ml_results = recommender.similar(db, movie_id, current_user, limit)
+        if ml_results:
+            return ml_results
+    except Exception as exc:
+        logger.warning("ML similar failed for movie %d (%s): %s", movie_id, movie.title, exc)
+
+    return _genre_overlap_fallback(db, movie, limit)
+
+
+def _genre_overlap_fallback(db: Session, movie: Movie, limit: int) -> list[RecommendationMovie]:
+    def _to_rec(m: Movie) -> RecommendationMovie:
+        return RecommendationMovie(
+            id=m.id,
+            title=m.title,
+            year=m.year,
+            genres=list(m.genres or []),
+            poster_url=_build_poster_url(m.poster_path),
+        )
+
     if not movie.genres:
-        # No genres: return most recent non-identical movies
-        stmt = (
+        rows = db.scalars(
             select(Movie)
-            .where(Movie.id != movie_id)
+            .where(Movie.id != movie.id)
             .order_by(Movie.year.desc().nulls_last(), Movie.id.desc())
             .limit(limit)
-        )
-        return db.scalars(stmt).all()
+        ).all()
+        return [_to_rec(m) for m in rows]
 
-    # Rank other movies by genre overlap count
     genre_set = set(movie.genres)
-    candidates: list[Movie] = db.scalars(
-        select(Movie).where(Movie.id != movie_id)
-    ).all()
-
+    candidates = db.scalars(select(Movie).where(Movie.id != movie.id)).all()
     scored = [
         (len(genre_set & set(m.genres or [])), m)
         for m in candidates
         if set(m.genres or []) & genre_set
     ]
     scored.sort(key=lambda x: x[0], reverse=True)
-    return [m for _, m in scored[:limit]]
+    return [_to_rec(m) for _, m in scored[:limit]]

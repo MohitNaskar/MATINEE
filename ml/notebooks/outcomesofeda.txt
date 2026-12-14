@@ -1,0 +1,42 @@
+# User Table
+
+1. No Duplicated values
+2. No missing values
+3. male skewed data more males in the data
+
+# age column 
+
+1. there are 222 users whose age is below 10 could be undefined ages
+2. concerntrated in the 20-30 age range
+
+# occupation
+
+1. Occupation and occupation name are same column but numbered
+2. college gred has the highest number of reviewers followed by academic and artist
+3. Farmers have the least contribution
+
+
+# zip
+
+
+# zip is a larger domain can be analysed in byvarient 
+# idea is to analyze what movies is being what from a certain group of users in the same zip
+
+
+# age group 
+1. the age group is transfered to a categorical datatype
+2. as observed in the the age col the age is mostly concerntrated in the 25-34 age 
+
+
+
+# starting with the byvarient analysis
+
+# user-gender and age group 
+the male gender is more concerntrated in every age group is difference is almost 60-40
+
+# occupation and age_group
+
+the k-12 students and college students, retired lie in the proper age group
+the age 25-34 and 35-44 is in the working class
+
+# the zip and the zones

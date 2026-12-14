@@ -230,10 +230,40 @@ class StubRecommender:
 # Singleton instance — swap this in get_recommender to plug in your own model
 _stub = StubRecommender()
 
+# Cached ML recommender (loaded once; None until first successful load)
+_ml_recommender: Recommender | None = None
+
 
 def get_recommender() -> Recommender:
-    """FastAPI dependency. Replace the return value to plug in a custom model."""
-    return _stub
+    """FastAPI dependency. Returns MLRecommender if the bundle is available,
+    StubRecommender otherwise (e.g. during local dev without the bundle).
+    """
+    global _ml_recommender
+
+    if _ml_recommender is not None:
+        return _ml_recommender
+
+    import os
+    import sys
+
+    # Make the matinee_ml package importable from the sibling ml/ directory.
+    _ml_src = os.path.normpath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "..", "ml", "src")
+    )
+    if _ml_src not in sys.path:
+        sys.path.insert(0, _ml_src)
+
+    try:
+        from matinee_ml.serving.recommender import MLRecommender
+        bundle_dir = config.ML_BUNDLE_DIR
+        rec = MLRecommender(bundle_dir)
+        rec._load_bundle()   # eager check: fail fast if bundle is missing/corrupt
+        _ml_recommender = rec
+        logger.info("MLRecommender loaded from %s", bundle_dir)
+        return _ml_recommender
+    except Exception as exc:
+        logger.warning("ML bundle not available (%s) — falling back to StubRecommender", exc)
+        return _stub
 
 
 # Keep BaselineRecommender as an alias so existing imports don't break

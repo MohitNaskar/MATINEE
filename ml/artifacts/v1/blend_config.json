@@ -1,0 +1,7 @@
+{
+  "min_seeds_for_foldin": 1,
+  "als_alpha": 40.0,
+  "als_regularization": 0.01,
+  "candidate_k_per_source": 200,
+  "reranker_top_k": 50
+}

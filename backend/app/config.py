@@ -14,3 +14,10 @@ SESSION_TTL_DAYS: int = int(os.environ.get("SESSION_TTL_DAYS", "30"))
 TMDB_READ_TOKEN: str = os.environ.get("TMDB_READ_TOKEN", "")
 TMDB_IMAGE_BASE: str = os.environ.get("TMDB_IMAGE_BASE", "https://image.tmdb.org/t/p/")
 POSTER_SIZE: str = os.environ.get("POSTER_SIZE", "w342")
+
+# ML recommendation bundle — default resolves relative to this file so it works
+# regardless of the working directory when the server starts.
+_ML_BUNDLE_DEFAULT = os.path.normpath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "ml", "artifacts", "v1")
+)
+ML_BUNDLE_DIR: str = os.environ.get("ML_BUNDLE_DIR", _ML_BUNDLE_DEFAULT)
