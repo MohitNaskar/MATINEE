@@ -8,14 +8,20 @@ Usage::
     bundle = load_bundle("ml/artifacts/v1")
     # → Bundle with content_index, als_item_factors, lgbm_booster, onnx_encoder,
     #     mapping, global_popularity, demo_popularity, feature_names, ...
+
+    # Skip loading encoder.onnx into RAM (~186 MB saving; not used in hot path):
+    bundle = load_bundle("ml/artifacts/v1", skip_encoder=True)
+    # or set env var ML_SKIP_ONNX=true (used by the Docker image)
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import logging
+import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 
@@ -63,8 +69,8 @@ class Bundle:
     lgbm_booster: object           # lgb.Booster
     feature_names: list[str]
 
-    # ONNX text encoder (serving-safe)
-    onnx_encoder: object           # ONNXTextEncoder
+    # ONNX text encoder (serving-safe; None when ML_SKIP_ONNX=true)
+    onnx_encoder: Optional[object]  # ONNXTextEncoder | None
 
     # ID mapping
     mapping: object                # matinee_ml.data.IdMapping
@@ -94,7 +100,11 @@ class Bundle:
         return self.mapping.n_users
 
 
-def load_bundle(bundle_dir: str | Path, verify_checksums: bool = True) -> Bundle:
+def load_bundle(
+    bundle_dir: str | Path,
+    verify_checksums: bool = True,
+    skip_encoder: bool | None = None,
+) -> Bundle:
     """Load a pre-trained model bundle from *bundle_dir*.
 
     Parameters
@@ -102,7 +112,12 @@ def load_bundle(bundle_dir: str | Path, verify_checksums: bool = True) -> Bundle
     bundle_dir       : path to artifact directory (e.g. ``ml/artifacts/v1``)
     verify_checksums : if True (default), compare SHA-256 checksums stored in
                        config.json against each file; raises RuntimeError on mismatch
+    skip_encoder     : if True, skip loading encoder.onnx into RAM (~186 MB saving).
+                       The encoder is not used in the hot recommendation path.
+                       Defaults to the value of the ``ML_SKIP_ONNX`` env var.
     """
+    if skip_encoder is None:
+        skip_encoder = os.environ.get("ML_SKIP_ONNX", "").lower() in ("1", "true", "yes")
     bd = Path(bundle_dir)
     _check_required_files(bd)
 
@@ -139,8 +154,12 @@ def load_bundle(bundle_dir: str | Path, verify_checksums: bool = True) -> Bundle
     embeddings = _embs_raw
 
     # --- ONNX encoder -------------------------------------------------------
-    from matinee_ml.models.onnx_encoder import ONNXTextEncoder
-    onnx_encoder = ONNXTextEncoder(bd / "encoder.onnx", bd / "tokenizer.json")
+    if skip_encoder:
+        onnx_encoder = None
+        logger.info("Skipping ONNX encoder (ML_SKIP_ONNX=true) — saves ~186 MB RSS")
+    else:
+        from matinee_ml.models.onnx_encoder import ONNXTextEncoder
+        onnx_encoder = ONNXTextEncoder(bd / "encoder.onnx", bd / "tokenizer.json")
 
     # --- Popularity --------------------------------------------------------
     global_popularity = np.load(bd / "popularity.npy")

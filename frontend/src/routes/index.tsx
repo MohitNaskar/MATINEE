@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, RouterProvider, Outlet } from 'react-router-dom'
 import { ProtectedRoute } from './ProtectedRoute'
 import { Footer } from '@/components/Footer'
+import { WakingUpBanner } from '@/components/WakingUpBanner'
 
 const Landing = lazy(() => import('./pages/Landing'))
 const Signup = lazy(() => import('./pages/Signup'))
@@ -29,6 +30,7 @@ function PageLoader() {
 function RootLayout({ variant }: { variant: 'full' | 'compact' }) {
   return (
     <div className="min-h-dvh bg-cream flex flex-col">
+      <WakingUpBanner />
       <Outlet />
       <Footer variant={variant} />
     </div>
