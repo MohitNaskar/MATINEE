@@ -59,6 +59,7 @@ export function NavBar({ user, variant = 'landing', stepLabel, backLabel, backTo
             <>
               <Link to="/dashboard" className="font-archivo text-sm text-ink hover:text-bougainvillea">Programme</Link>
               <Link to="/ratings" className="font-archivo text-sm text-ink hover:text-bougainvillea">My ratings</Link>
+              <Link to="/watchlist" className="font-archivo text-sm text-ink hover:text-bougainvillea">Watchlist</Link>
               <Link
                 to="/settings"
                 className="border border-ink font-label text-ink px-3 py-1 hover:bg-ink hover:text-cream transition-colors"

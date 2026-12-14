@@ -12,6 +12,7 @@ const MovieDetailPage = lazy(() => import('./pages/MovieDetailPage'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 const RatingsPage = lazy(() => import('./pages/RatingsPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const WatchlistPage = lazy(() => import('./pages/WatchlistPage'))
 const TermsPage = lazy(() => import('./pages/TermsPage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
@@ -54,6 +55,10 @@ const router = createBrowserRouter([
       {
         path: '/ratings',
         element: <ProtectedRoute><RatingsPage /></ProtectedRoute>,
+      },
+      {
+        path: '/watchlist',
+        element: <ProtectedRoute><WatchlistPage /></ProtectedRoute>,
       },
       {
         path: '/settings',

@@ -1,0 +1,17 @@
+[
+  "als_score",
+  "als_score_norm",
+  "als_rank_norm",
+  "content_score",
+  "content_score_norm",
+  "content_rank_norm",
+  "in_als_top50",
+  "in_content_top50",
+  "log_pop",
+  "avg_rating",
+  "n_genres",
+  "user_n_liked",
+  "user_mean_rating",
+  "user_age_num",
+  "user_gender_m"
+]

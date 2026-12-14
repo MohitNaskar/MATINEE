@@ -1,0 +1,71 @@
+# Base configuration for Matinée ML pipeline
+# Override per-experiment by inheriting: `defaults: [base]` or by passing --config-name
+
+seed: 42
+
+# ---- Data ----
+data:
+  # Path to backend data.py (source of truth for load_ml1m).
+  # matinee_ml/data mirrors this; see docs/decisions.md#D-01.
+  backend_data_dir: "../../backend/data/ml-1m"
+
+  # Minimum rating count thresholds (applied to warm-train only)
+  min_ratings_per_user: 20   # ML-1M already enforces this; check to be safe
+  min_ratings_per_movie: 5   # EDA: 663 movies have < 20 ratings; 5 keeps more coverage
+
+# ---- Liked threshold ----
+# EDA: rating distribution shows 57.5% of ratings are >= 4.
+# Using >= 4 gives a clear "liked" signal without being too restrictive.
+# See docs/eda_findings.md#liked-threshold for derivation.
+liked_threshold: 4
+
+# ---- Splits ----
+splits:
+  val_frac: 0.10
+  test_frac: 0.10
+  cold_frac: 0.20   # fraction of users held out entirely for cold-start eval
+  cold_stratify_by: ["age_group", "gender"]
+  tie_break: "movie_id"  # deterministic tiebreak for equal timestamps
+
+# ---- Evaluation ----
+eval:
+  top_k: [10, 50, 100]   # primary reporting K values
+  bootstrap_n: 500
+  bootstrap_ci: 0.95
+  min_seeds: 3            # stochastic models evaluated over this many seeds
+
+# ---- Candidate generation ----
+candidates:
+  per_source: 100         # top-N from each source before union
+
+# ---- ALS (collaborative filtering) ----
+als:
+  factors: 128
+  regularization: 0.01
+  iterations: 20
+  alpha: 40               # confidence scale C = 1 + alpha * count
+
+# ---- Content embeddings ----
+content:
+  model_name: "all-MiniLM-L6-v2"
+  cache_dir: "data/cache"
+  text_template: "{title} ({year}). Genres: {genres}. {plot}"
+  text_template_no_plot: "{title} ({year}). Genres: {genres}."
+
+# ---- LightGBM reranker ----
+reranker:
+  objective: "lambdarank"
+  num_leaves: 63
+  n_estimators: 300
+  learning_rate: 0.05
+  early_stopping_rounds: 20
+
+# ---- Cold-start blend schedule ----
+cold_start:
+  # w_cf = n / (n + k); tune k on cold-val users
+  blend_k: 10
+
+# ---- MLflow ----
+mlflow:
+  tracking_uri: "./mlruns"
+  experiment_name: "matinee_recommender"

@@ -27,12 +27,25 @@ export default function MovieDetailPage() {
   })
 
   const watchlistMutation = useMutation({
-    mutationFn: () => api.postInteraction({ movie_id: parseInt(id!), type: 'watchlist' }),
+    mutationFn: async () => {
+      if (movie?.in_watchlist) {
+        await api.removeFromWatchlist(parseInt(id!))
+      } else {
+        await api.addToWatchlist(parseInt(id!))
+      }
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['movie', id] })
+      void qc.invalidateQueries({ queryKey: ['watchlist'] })
+    },
   })
 
   const rateMutation = useMutation({
-    mutationFn: (value: number) => api.postInteraction({ movie_id: parseInt(id!), type: 'rate', value }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['similar', id] }) },
+    mutationFn: (value: number) => api.putRating(parseInt(id!), value),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['movie', id] })
+      void qc.invalidateQueries({ queryKey: ['ratings'] })
+    },
   })
 
   const anyPending = rateMutation.isPending || watchlistMutation.isPending
@@ -119,7 +132,9 @@ export default function MovieDetailPage() {
                 }
                 bottomContent={
                   <div className="flex items-center justify-between">
-                    <span className="font-label text-muted">Your rating: not yet</span>
+                    <span className="font-label text-muted">
+                      {movie.user_rating ? `Your rating: ${movie.user_rating}/5` : 'Your rating: not yet'}
+                    </span>
                     {movie.score && <ScoreStamp score={movie.score} />}
                   </div>
                 }
@@ -128,23 +143,43 @@ export default function MovieDetailPage() {
             )}
 
             {/* Actions */}
-            <div className="flex gap-3 flex-wrap">
-              <button
-                onClick={() => rateMutation.mutate(5)}
-                disabled={rateMutation.isPending}
-                aria-busy={rateMutation.isPending}
-                className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:opacity-90 min-h-[44px] disabled:opacity-60 min-w-[160px]"
-              >
-                {rateMutation.isPending ? 'Rating…' : 'Rate this Film'}
-              </button>
-              <button
-                onClick={() => watchlistMutation.mutate()}
-                disabled={watchlistMutation.isPending || watchlistMutation.isSuccess}
-                aria-busy={watchlistMutation.isPending}
-                className="border border-ink text-ink font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:bg-ink hover:text-cream transition-colors disabled:opacity-60 min-h-[44px] min-w-[180px]"
-              >
-                {watchlistMutation.isSuccess ? 'Added ✓' : watchlistMutation.isPending ? 'Adding…' : 'Add to Watchlist'}
-              </button>
+            <div className="flex flex-col gap-4">
+              <div>
+                <p className="font-label text-muted mb-2" style={{ fontSize: '0.625rem' }}>
+                  {movie.user_rating ? `YOUR RATING: ${movie.user_rating}/5` : 'RATE THIS FILM'}
+                </p>
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map(n => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => rateMutation.mutate(n)}
+                      disabled={rateMutation.isPending}
+                      aria-label={`Rate ${n} out of 5`}
+                      className={`w-10 h-10 border font-label text-xs flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-bougainvillea disabled:opacity-60 ${
+                        n <= (rateMutation.isPending ? (rateMutation.variables ?? 0) : (movie.user_rating ?? 0))
+                          ? 'bg-bougainvillea border-bougainvillea text-cream'
+                          : 'bg-transparent border-ink text-ink hover:border-bougainvillea'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex gap-3 flex-wrap">
+                <button
+                  onClick={() => watchlistMutation.mutate()}
+                  disabled={watchlistMutation.isPending}
+                  aria-busy={watchlistMutation.isPending}
+                  className="border border-ink text-ink font-archivo font-semibold uppercase tracking-wide px-8 py-3 hover:bg-ink hover:text-cream transition-colors disabled:opacity-60 min-h-[44px] min-w-[180px]"
+                >
+                  {watchlistMutation.isPending
+                    ? (movie.in_watchlist ? 'Removing…' : 'Adding…')
+                    : (movie.in_watchlist ? 'In Watchlist ✓' : 'Add to Watchlist')}
+                </button>
+              </div>
             </div>
           </div>
         </section>

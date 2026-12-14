@@ -1,0 +1,1520 @@
+MATINEE — COMPLETE TECHNICAL EXPLANATION
+
+This document explains the complete Matinée recommendation-system
+prompt, from exploratory data analysis (EDA) through model training,
+evaluation, cold-start recommendations, ONNX deployment, model-bundle
+export, and FastAPI integration.
+
+The project is more than a movie recommender based on cosine similarity.
+It combines: 1. Collaborative filtering. 2. Content-based filtering. 3.
+Demographic recommendations. 4. Candidate generation. 5.
+Learning-to-rank. 6. Cold-start recommendations. 7. Lightweight model
+serving with ONNX. 8. Evidence-based explanations. 9. Reproducible ML
+experiments and production integration.
+
+  --------------------------------
+  1. OVERALL SYSTEM ARCHITECTURE
+  --------------------------------
+
+The system follows this flow:
+
+MovieLens 1M data 
+        | 
+        v 
+EDA and data preparation 
+        | 
+        v 
+ID mappings and warm/cold data splits 
+        | 
+     | | | | 
+     v v v v
+Collaborative Content-based Demographic Popularity filtering retrieval
+signals signals (ALS) (embeddings/FAISS) 
+     | | | |
+        | 
+        v 
+    Candidate generation 
+        | 
+        v 
+    LightGBM, LambdaRank reranker 
+        | 
+        v 
+    Evidence and reasons 
+        | 
+        v 
+    Exported model bundle 
+        |
+        v 
+    FastAPI MLRecommender 
+        | 
+        v 
+    Matinée application
+
+The key distinction is between candidate generation and reranking: -
+Candidate generation retrieves a manageable set of potentially relevant
+movies. - Reranking combines richer signals to decide the final order.
+
+  ----------------------------------------------
+  2. PHASE 0 — INSPECT AND CONSOLIDATE THE EDA
+  ----------------------------------------------
+
+EDA means Exploratory Data Analysis. Before training models, inspect the
+dataset’s distributions, sparsity, quality, and limitations.
+
+The prompt says the user has already started EDA. Inspect existing
+notebooks, scripts, data, and documentation first. Extend the existing
+work instead of recreating it.
+
+MovieLens 1M contains: 
+- Users: user ID, gender, age bucket,
+occupation. 
+- Movies: movie ID, title, year, genres. 
+- Ratings: user ID, movie ID, rating from 1 to 5, timestamp.
+
+MovieLens users are training data only. Real Matinée users are different
+people who arrive with an onboarding profile and no historical
+interactions.
+
+A. Ratings per user
+
+    ratings_per_user = ratings.groupby("user_id")["movie_id"].count()
+
+Explanation: - groupby(“user_id”) groups rows by user. - [“movie_id”]
+selects the movie ID column. - count() counts non-null movie IDs for
+each user.
+
+This shows how much history each training user has. It informs activity
+features and helps explain why a new app user is different from a
+MovieLens user.
+
+B. Ratings per movie
+
+    ratings_per_movie = ratings.groupby("movie_id")["user_id"].count()
+
+This counts how many users rated each movie. It identifies popular
+movies and long-tail movies with very few interactions.
+
+C. Rating distribution
+
+    ratings["rating"].value_counts().sort_index()
+
+-   value_counts() counts occurrences of each rating.
+-   sort_index() sorts the rating values numerically.
+
+This helps decide what constitutes a positive interaction. The prompt
+proposes LIKED_THRESHOLD = 4: - Ratings 1, 2, 3: not liked. - Ratings 4,
+5: liked.
+
+This converts explicit ratings into a binary positive-interaction signal
+for implicit-feedback models. Confirm the threshold against EDA and keep
+it consistent.
+
+D. Long-tail analysis
+
+A long-tail distribution means a small number of movies receive a large
+share of interactions, while many movies receive few interactions.
+
+This matters because a popularity-only model may repeatedly recommend
+the same mainstream movies. Measure how interactions are distributed
+across popularity-ranked movies.
+
+E. Popularity concentration
+
+Calculate the share of likes or ratings contributed by the top 10, 50,
+or 100 movies. This helps quantify whether interactions are concentrated
+in a small part of the catalogue.
+
+F. Timestamp bursts per user
+
+MovieLens ratings include timestamps. Investigate whether users rate
+movies in short bursts or over long periods.
+
+For example, one user may rate ten movies within minutes while another
+rates ten movies across several months. Chronological splits can behave
+differently in these cases. Document this caveat.
+
+G. Genre by age group and gender
+
+Join ratings, users, and movies:
+
+    combined = ratings.merge(users, on="user_id").merge(
+        movies, on="movie_id"
+    )
+
+The merge calls combine the tables using their shared identifiers. Group
+the resulting data by demographic category and genre to inspect observed
+patterns.
+
+These are dataset associations, not proof of inherent preferences. Small
+groups can produce unstable statistics.
+
+H. Plot coverage after TMDB enrichment
+
+MovieLens supplies titles and genres, but it does not contain
+comprehensive plot descriptions. TMDB enrichment may provide plots and
+poster paths.
+
+Calculate:
+
+    plot_coverage = movies_with_plot / total_movies * 100
+
+The content pipeline must work when plots are missing. Build text from
+title and genres, adding plot only when available.
+
+I. Export enriched movies
+
+Create scripts/export_movies.py to export the backend movies table
+with: - id - title - year - genres - plot - poster_path
+
+Save it as data/processed/movies_enriched.parquet. If TMDB enrichment
+has not run, export title and genres only and record plot coverage.
+
+Phase 0 outputs: - Reproducible EDA. - ml/docs/eda_findings.md. -
+ml/data/processed/movies_enriched.parquet. - One configuration
+containing LIKED_THRESHOLD, TOP_K values 10, 50, 100, and the seed. - A
+documented decision for each important EDA finding.
+
+  ------------------------------------
+  3. PHASE 1 — DATA, IDS, AND SPLITS
+  ------------------------------------
+
+A. Contiguous ID mapping
+
+Original user and movie IDs may not be contiguous. ML libraries work
+conveniently with zero-based indices.
+
+Example:
+
+    user_ids = [10, 25, 100, 500]
+
+    user_to_idx = {
+        10: 0,
+        25: 1,
+        100: 2,
+        500: 3
+    }
+
+Reverse mapping:
+
+    idx_to_user = {v: k for k, v in user_to_idx.items()}
+
+Do the same for movies. Save mappings as JSON and use them consistently
+in training and inference. Never independently regenerate mappings when
+serving a trained model.
+
+B. Warm chronological split
+
+The prompt specifies per-user chronological splitting: - 80% train. -
+10% validation. - 10% test.
+
+Sort each user’s interactions by timestamp. If timestamps tie, break
+ties deterministically using movie_id.
+
+This simulates predicting future interactions from past interactions. It
+is more realistic than randomly mixing past and future events.
+
+C. Cold-start user split
+
+Hold out 20% of users entirely, stratified by age bucket and gender.
+
+Cold users must never influence: - Model fitting. - Feature fitting. -
+Popularity tables. - Demographic tables. - Hyperparameter selection.
+
+They are reserved for evaluating the onboarding/cold-start path.
+
+D. Sparse user-item matrices
+
+A user-item matrix represents interactions between users and movies.
+
+Example:
+
+              Movie 1  Movie 2  Movie 3
+    User 1       5        0        4
+    User 2       0        3        0
+    User 3       4        0        0
+
+Here, zero means no interaction, not a rating of zero.
+
+Use SciPy CSR matrices:
+
+    from scipy.sparse import csr_matrix
+
+    matrix = csr_matrix(
+        (ratings, (user_indices, movie_indices)),
+        shape=(num_users, num_movies)
+    )
+
+Arguments: - ratings: non-zero values. - user_indices: row indices. -
+movie_indices: column indices. - shape: complete matrix dimensions.
+
+CSR means Compressed Sparse Row. It stores non-zero values and their
+indices instead of allocating memory for every user/movie pair.
+
+Create matrices for train, validation, test, and a liked-only training
+variant.
+
+E. Leakage tests
+
+Tests must fail loudly if: - A user appears in both warm and cold
+sets. - Validation/test timestamps precede a user’s maximum training
+timestamp. - A user-movie pair appears in multiple splits. - ID mappings
+do not round-trip. - Popularity or demographic tables use anything other
+than warm-train data.
+
+Data leakage occurs when information from validation or test data
+influences model fitting or decisions. It makes evaluation results
+overly optimistic.
+
+  ---------------------------------
+  4. PHASE 2 — EVALUATION HARNESS
+  ---------------------------------
+
+A recommendation system produces a ranked list, so ranking metrics are
+more appropriate than ordinary classification accuracy.
+
+A. NDCG@K
+
+NDCG means Normalized Discounted Cumulative Gain. It rewards relevant
+movies appearing near the top.
+
+For binary relevance:
+
+    DCG@K = sum(rel_i / log2(i + 1))
+
+    NDCG@K = DCG@K / IDCG@K
+
+Where: - i is the recommendation position. - rel_i is 1 if the movie is
+relevant, otherwise 0. - IDCG is the ideal DCG, obtained by putting all
+relevant items first.
+
+NDCG ranges from 0 to 1. Higher is better.
+
+Graded NDCG gives stronger gains to higher ratings. One possible gain
+is:
+
+    gain(rating) = 2 ** rating - 1
+
+Document the gain convention and use it consistently.
+
+B. Recall@K
+
+    Recall@K =
+        relevant recommended movies / all relevant held-out movies
+
+If a user has ten relevant future movies and five appear in the top 50:
+
+    Recall@50 = 5 / 10 = 0.5
+
+C. HitRate@K
+
+HitRate measures whether a user receives at least one relevant movie in
+the top K.
+
+    HitRate@K =
+        users with at least one hit / evaluated users
+
+It measures whether there is a hit, not how many relevant movies are
+found.
+
+D. MAP@K
+
+MAP means Mean Average Precision. Average Precision rewards relevant
+movies appearing early and considers multiple relevant results.
+
+    AP@K =
+        sum(Precision@i * rel_i) / min(R, K)
+
+Where R is the number of relevant held-out items. MAP is the mean AP
+across evaluated users.
+
+E. Catalogue coverage@K
+
+    Coverage@K =
+        unique recommended movies / total catalogue movies
+
+Coverage measures how much of the catalogue is recommended across users.
+A model can have good accuracy but poor coverage if it repeatedly
+recommends a few popular movies.
+
+F. Average popularity
+
+Calculate the average training popularity of recommended movies:
+
+    average_popularity = np.mean(
+        [popularity[movie_id] for movie_id in recommended_ids]
+    )
+
+Lower average popularity can be a novelty proxy, but low popularity does
+not automatically mean a movie is relevant or novel.
+
+G. Bootstrap confidence intervals
+
+A bootstrap estimates uncertainty around the mean metric.
+
+    for _ in range(1000):
+        sample = rng.choice(
+            user_scores,
+            size=len(user_scores),
+            replace=True
+        )
+        bootstrap_means.append(sample.mean())
+
+-   rng.choice samples users.
+-   size selects the sample size.
+-   replace=True allows repeated users.
+-   mean calculates the sample average.
+
+Calculate the 2.5th and 97.5th percentiles for a 95% bootstrap
+confidence interval:
+
+    lower, upper = np.percentile(
+        bootstrap_means, [2.5, 97.5]
+    )
+
+Run stochastic models over three seeds and report mean and standard
+deviation. Seed variation and bootstrap uncertainty are different
+measurements.
+
+H. Full-ranking evaluation
+
+For every user, rank all movies not rated in training. Do not use
+sampled negatives.
+
+-   Exclude training items.
+-   Relevance comes from held-out liked movies.
+-   Skip users with no relevant held-out items.
+-   Count skipped users.
+
+I. MLflow experiment tracking
+
+MLflow records experiment parameters, metrics, and artifacts.
+
+Example:
+
+    import mlflow
+
+    mlflow.set_tracking_uri("file:./mlruns")
+
+    with mlflow.start_run():
+        mlflow.log_param("seed", 42)
+        mlflow.log_param("model", "popularity")
+        mlflow.log_metric("ndcg_at_10", 0.42)
+
+Functions: - set_tracking_uri(): chooses the tracking store. -
+start_run(): creates an experiment run. - log_param(): records
+settings. - log_metric(): records metrics. - log_artifact(): stores
+files such as per-user metrics. - end_run(): ends a run.
+
+Also log dataset hash, git commit, config file, and a per-user metrics
+Parquet artifact.
+
+The evaluate.py script must require an explicit –final flag for test
+evaluation. Never use test results to tune a model.
+
+  ------------------------------
+  5. PHASE 3 — BASELINE MODELS
+  ------------------------------
+
+All baselines implement one Ranker interface:
+
+    class Ranker(Protocol):
+        def score_all(self, user_index: int) -> np.ndarray:
+            ...
+
+score_all returns one score per movie. A shared interface allows the
+evaluation harness to compare models without knowing their internal
+details.
+
+1.  Random recommender
+
+    scores = rng.random(num_movies)
+
+Assigns random scores. It is a sanity-check baseline. A sophisticated
+model should perform better.
+
+2.  Global popularity
+
+    popularity = np.asarray( liked_train.sum(axis=0) ).ravel()
+
+-   sum(axis=0) sums each movie column.
+-   np.asarray converts the result to an array.
+-   ravel flattens it to one dimension.
+
+Every user receives the same popularity ranking.
+
+3.  Demographic popularity
+
+Calculate popularity for age-group and gender combinations. If a group
+is too small, fall back to global popularity.
+
+This can personalize recommendations before a user has a history.
+Occupation is available at serving time, although the specified baseline
+grouping is age bucket by gender.
+
+4.  Genre match
+
+Represent the user’s genre preferences as weights and movie genres as
+binary indicators.
+
+    score(user, movie) = sum(
+        user_genre_preference[g] * movie_has_genre[g]
+    )
+
+This is a content-based baseline.
+
+5.  Item-item collaborative filtering
+
+Movies are similar when users rate them similarly.
+
+Cosine similarity:
+
+    cosine(A, B) = dot(A, B) / (norm(A) * norm(B))
+
+It measures the angle between rating vectors.
+
+Pearson correlation:
+
+    r_AB =
+        covariance(A, B) / (std(A) * std(B))
+
+Pearson centers ratings around each movie’s average before measuring
+correlation. It can capture similar relative preferences even when
+average movie ratings differ.
+
+Keep cosine and Pearson as comparison rows, especially because they
+relate to the original recommender approach.
+
+Phase 3 output: validation results table for all baselines. Stop at the
+phase gate.
+
+  -----------------------------------
+  6. PHASE 4 — CANDIDATE GENERATION
+  -----------------------------------
+
+Candidate generation retrieves promising movies from several sources. It
+does not yet decide the final ranking.
+
+A. ALS collaborative filtering
+
+ALS means Alternating Least Squares. It learns latent vectors for users
+and movies.
+
+Conceptually:
+
+    R ≈ U * V.T
+
+Where: - R: user-item interaction matrix. - U: user latent-factor
+matrix. - V: movie latent-factor matrix.
+
+If the model uses 64 factors, each user and movie has a 64-dimensional
+vector.
+
+A score can be calculated as:
+
+    score(user, movie) = dot(user_vector, movie_vector)
+
+The vectors encode hidden interaction patterns. Their dimensions do not
+necessarily correspond to human-readable concepts.
+
+The prompt specifies the implicit library for confidence-weighted
+implicit feedback. A common confidence formulation is:
+
+    confidence = 1 + alpha * interaction_strength
+
+Tune: - factors: number of latent dimensions. - regularization: controls
+overfitting. - iterations: optimization iterations. - confidence
+scaling: strength assigned to interactions.
+
+Check the installed implicit version’s API and expected matrix
+orientation. Do not assume it accepts the user-item matrix in the
+orientation you created.
+
+B. Content embeddings
+
+Build movie text:
+
+    text = (
+        f"{title} ({year}). "
+        f"Genres: {genres}. {plot}"
+    )
+
+Omit the plot portion if missing.
+
+Use a small sentence-transformers model, default all-MiniLM-L6-v2, after
+verifying that the model is available.
+
+The encoder converts text into a dense vector, so semantically similar
+descriptions should have nearby embeddings.
+
+L2 normalization:
+
+    embedding = embedding / np.linalg.norm(embedding)
+
+This makes the vector’s Euclidean length equal to 1. For normalized
+vectors, dot product equals cosine similarity:
+
+    cosine(A, B) = dot(A, B)
+
+Cache embeddings using both model name and text hash. If either changes,
+regenerate the embedding.
+
+C. FAISS index
+
+FAISS performs efficient vector similarity search.
+
+    import faiss
+
+    index = faiss.IndexFlatIP(embedding_dimension)
+    index.add(movie_embeddings)
+
+-   IndexFlatIP creates an exact flat inner-product index.
+-   add inserts movie vectors.
+
+Search:
+
+    scores, indices = index.search(query_embedding, k=50)
+
+-   query_embedding is the vector being searched.
+-   k is the number of neighbours.
+-   scores are similarities.
+-   indices are positions in the indexed matrix.
+
+Maintain an item-ID order array to translate FAISS positions back to
+movie IDs.
+
+Test FAISS results against brute-force search.
+
+D. User content profile
+
+Take the mean embedding of the user’s liked movies:
+
+    user_vector = mean(
+        embeddings_of_liked_movies
+    )
+
+Normalize the resulting vector, then use it to retrieve similar movies.
+
+E. Candidate union
+
+The four default candidate sources are: - ALS. - Content retrieval. -
+Demographic popularity. - Global popularity.
+
+Each produces up to 100 candidates by default.
+
+Merge and deduplicate:
+
+    candidate_set = (
+        set(als_candidates)
+        | set(content_candidates)
+        | set(demographic_candidates)
+        | set(global_candidates)
+    )
+
+set removes duplicates; | performs set union.
+
+Measure candidate-set size and Recall@50/Recall@100 for each source and
+for the union. A reranker cannot recommend a relevant movie that
+candidate generation never retrieved.
+
+  -------------------------------------------
+  7. PHASE 5 — LIGHTGBM LAMBDARANK RERANKER
+  -------------------------------------------
+
+The reranker combines signals from candidate generation and produces the
+final order.
+
+LightGBM is a gradient-boosting framework. LambdaRank is a
+learning-to-rank objective designed to improve ranking order, especially
+metrics such as NDCG.
+
+A. Training candidates and labels
+
+Generate candidates using models fitted on warm training data only.
+
+Use validation-period interactions to label candidates. The proposed
+graded labels are:
+
+-   0: no interaction.
+-   1: interacted but not liked.
+-   2: liked with rating 4.
+-   3: liked with rating 5.
+
+Alternatively, use binary liked/not-liked labels. Choose based on
+validation NDCG.
+
+B. Validation-user separation
+
+The prompt proposes splitting validation users: - 80% for ranker
+training. - 20% for early stopping.
+
+Keep users separated, rather than splitting arbitrary candidate rows, so
+candidates from the same user do not appear in both groups.
+
+Also reserve an independent warm validation evaluation group for honest
+final comparison. Reusing the same users to fit and report ranking
+performance can make results optimistic.
+
+C. Features
+
+1.  ALS score Dot product between user and movie latent vectors.
+
+2.  ALS rank Movie’s position in the ALS candidate ranking.
+
+3.  Content similarity to liked-film centroid Similarity between the
+    user’s content profile and candidate movie embedding.
+
+4.  Maximum similarity to a single liked movie Maximum cosine similarity
+    between candidate and any individual liked movie.
+
+5.  Genre overlap Number or weighted amount of genres shared by the user
+    profile and movie.
+
+6.  Genre Jaccard J(A, B) = |A intersection B| / |A union B|
+
+7.  Popularity Use log count:
+
+         popularity_feature = np.log1p(movie_like_count)
+
+    log1p computes log(1+x), reducing the influence of very large counts
+    and handling zero safely.
+
+8.  Recency Use release year as a feature. Newer does not automatically
+    mean better.
+
+9.  Average rating Average training rating for the movie.
+
+10. Demographic popularity Popularity for the user’s demographic group.
+
+11. User activity activity = np.log1p(user_train_rating_count)
+
+12. Candidate-source flags and ranks Indicate whether ALS, content,
+    demographic, or global popularity retrieved the movie, and record
+    the source rank.
+
+Every feature must have one shared implementation used during training
+and serving. Document how it is computed for a brand-new app user.
+
+D. Feature importance
+
+Inspect which features the trained model uses most. Importance is
+diagnostic, not proof of causality.
+
+E. Ablation study
+
+Remove one feature group at a time and compare results. This determines
+whether the feature group contributes useful ranking information.
+
+Report validation results for: - Baselines. - ALS alone. - Content
+alone. - Candidate union. - Union plus reranker.
+
+Stop at the gate. Only after approval should the final test evaluation
+run with –final.
+
+  -----------------------------------------
+  8. PHASE 6 — COLD-START RECOMMENDATIONS
+  -----------------------------------------
+
+Real Matinée users are not MovieLens users. They arrive with profile
+information and no history.
+
+The UserContext contains: - age_group. - gender. - occupation. -
+genres. - favourite_movie_ids. - description. - ratings.
+
+A. ALS fold-in
+
+ALS has trained item factors, but a new user has no trained user vector.
+
+Keep item factors fixed and solve for a new user vector from the new
+user’s interactions.
+
+Conceptually:
+
+    x_u = solve(
+        Y.T @ C_u @ Y + lambda * I,
+        Y.T @ C_u @ p_u
+    )
+
+Where: - x_u: new user vector. - Y: fixed trained item factors. - C_u:
+confidence matrix. - p_u: preference vector. - lambda: regularization. -
+I: identity matrix.
+
+This learns a user representation without retraining movie factors.
+
+Use a stable linear solver such as numpy.linalg.solve rather than
+explicitly computing a matrix inverse.
+
+B. Content profile
+
+Combine: - Favourite and liked movie embeddings. - Description
+embedding. - Genre vector.
+
+Conceptually:
+
+    content_profile = (
+        w_f * favourite_profile
+        + w_d * description_embedding
+        + w_g * genre_vector
+    )
+
+Normalize the result. The weights should be tuned on cold-start
+validation.
+
+C. Demographic prior
+
+Use popularity among similar training users. Treat “prefer not to say”
+as its own category, as specified. Do not silently map it to male,
+female, or missing.
+
+D. Blend the signals
+
+The proposed collaborative-filtering weight is:
+
+    w_cf = n / (n + k)
+
+Where: - n: number of interactions available for the user. - k: tuning
+parameter.
+
+If k = 5: - n = 0 gives CF weight 0%. - n = 1 gives about 16.7%. - n = 3
+gives 37.5%. - n = 5 gives 50%. - n = 10 gives about 66.7%. - n = 20
+gives 80%.
+
+At signup, content and demographic signals dominate. As interactions
+accumulate, CF receives more weight. The remaining weight is distributed
+across content and demographic signals according to a documented
+schedule.
+
+E. Cold-start evaluation
+
+Simulate signup with:
+
+    n_values = [0, 1, 3, 5, 10, 20]
+
+Reveal the earliest n liked films and score the remaining liked films.
+
+Compare: - Demographic popularity. - Genre match. - Content-only. -
+Fold-in blend. - Blend plus reranker.
+
+Report NDCG@10 and Recall@50 for each n. Include n=0.
+
+The revealed interactions may construct the simulated serving profile.
+Unrevealed interactions are evaluation targets only. Cold users must not
+influence fitting or hyperparameter selection.
+
+Also compare users with and without gender information.
+
+F. Description evaluation
+
+MovieLens has no free-text onboarding profiles, so description-based
+recommendation cannot be quantitatively evaluated offline with this
+dataset.
+
+Create ten hand-written descriptions, inspect top results in a notebook,
+and document that this is qualitative review rather than quantitative
+evidence.
+
+  ----------------------------------------
+  9. PHASE 7 — ONNX SERVING-SIDE ENCODER
+  ----------------------------------------
+
+Training can use PyTorch and sentence-transformers, but the FastAPI
+serving environment must not import them.
+
+Allowed serving libraries: - numpy. - scipy. - faiss. - lightgbm. -
+onnxruntime. - tokenizers.
+
+Prohibited serving imports: - torch. - sentence-transformers. -
+mlflow. - implicit.
+
+A. ONNX
+
+ONNX means Open Neural Network Exchange. It provides a portable model
+representation that can run using ONNX Runtime.
+
+Export the sentence-transformers encoder to ONNX and save its tokenizer.
+
+B. Tokenization
+
+A tokenizer converts text into token IDs. It also creates an attention
+mask identifying real tokens versus padding.
+
+C. ONNX Runtime
+
+Example:
+
+    import onnxruntime as ort
+
+    session = ort.InferenceSession(
+        "encoder.onnx",
+        providers=["CPUExecutionProvider"]
+    )
+
+-   InferenceSession loads the ONNX model.
+-   providers selects the execution provider.
+-   CPUExecutionProvider runs inference on CPU.
+
+Run:
+
+    outputs = session.run(
+        None,
+        {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask
+        }
+    )
+
+session.run executes the model with the supplied inputs. None requests
+all outputs.
+
+D. Mean pooling
+
+A transformer produces a vector for each token. Mean pooling converts
+token vectors into one sentence vector while ignoring padding.
+
+    sentence_embedding =
+        sum(token_embedding * attention_mask) /
+        sum(attention_mask)
+
+Then apply L2 normalization.
+
+E. Parity testing
+
+Compare ONNX embeddings against the original sentence-transformers model
+over 200 texts, including: - Empty text. - Very long text. - Non-English
+text.
+
+Require cosine similarity >= 0.99.
+
+Record model name, maximum sequence length, and pooling method in the
+bundle config.
+
+If ONNX export is impractical, document the problem and propose a hosted
+embedding API rather than silently importing PyTorch into the backend.
+
+  -----------------------------------------------------
+  10. PHASE 8 — EXPLANATION EVIDENCE AND OPTIONAL LLM
+  -----------------------------------------------------
+
+Explanations should be grounded in model evidence, not invented by an
+LLM.
+
+A. Structured evidence
+
+Example:
+
+    {
+        "recommended_movie": "The Thing",
+        "anchor_movie": "Alien",
+        "shared_genres": ["Horror", "Sci-Fi"],
+        "similarity": 0.89,
+        "dominant_signal": "content"
+    }
+
+The anchor movie is the user’s favourite or rated movie most similar to
+the recommendation. Shared genres, similarity, and dominant signal must
+come from actual model outputs.
+
+B. Template explanations
+
+Default reason:
+
+    "Because you liked Alien: shares Sci-Fi and Horror."
+
+This is deterministic and grounded in evidence.
+
+C. Optional LLM rewrite
+
+An LLM may rewrite the evidence into one short sentence. Send only: -
+Film titles. - Genres. - Anchor film.
+
+Never send: - User identifiers. - Emails. - Free-text descriptions. -
+Other personal identifiers.
+
+D. Validation and fallback
+
+Validate that: - The response is one short plain-text sentence. - It
+mentions only films and genres present in evidence. - It is at most 140
+characters. - It invents no facts.
+
+Use a three-second timeout. On invalid output, timeout, or error, fall
+back to the template. Cache by evidence hash.
+
+Test with a fake LLM client for: - Valid output. - Hallucinated film
+names. - Over-length output. - Timeouts.
+
+E. Ranking-based score
+
+Convert reranker output to a 0–100 score using a documented monotonic
+mapping, such as percentile within the user’s candidate list.
+
+This is a ranking-based match score, not a probability. A score of 90
+does not mean a 90% chance that the user will like the movie.
+
+  ---------------------------------------
+  11. PHASE 9 — EXPORT THE MODEL BUNDLE
+  ---------------------------------------
+
+Training should be separate from serving. FastAPI should load a
+pre-trained bundle, not retrain models on startup.
+
+Expected structure:
+
+    ml/artifacts/v1/
+        faiss.index
+        item_ids.npy
+        id_mappings.json
+        als_item_factors.npy
+        ranker.txt
+        popularity.npy
+        demographic_popularity.json
+        genre_vocabulary.json
+        encoder.onnx
+        tokenizer.json
+        feature_list.json
+        blend_config.json
+        config.json
+
+Purpose of files: - faiss.index: vector similarity search. -
+item_ids.npy: maps FAISS positions to movie IDs. - id_mappings.json:
+original IDs and contiguous indices. - als_item_factors.npy: fixed movie
+latent factors for fold-in. - ranker.txt: LightGBM model. -
+popularity.npy: global popularity values. - demographic_popularity.json:
+demographic popularity tables. - genre_vocabulary.json: genre-to-index
+mapping. - encoder.onnx: serving text encoder. - tokenizer.json:
+tokenizer. - feature_list.json: feature names and order. -
+blend_config.json: cold-start blending parameters. - config.json:
+metadata and checksums.
+
+A. Bundle metadata
+
+config.json should contain: - bundle_version. - schema_version. -
+training date. - dataset hash. - git commit. - embedding model name. -
+validation metrics. - final test metrics. - file list and SHA-256
+checksums.
+
+B. SHA-256 checksums
+
+A checksum detects whether a file has changed.
+
+Example:
+
+    import hashlib
+
+    def file_hash(path):
+        sha256 = hashlib.sha256()
+
+        with open(path, "rb") as file:
+            for chunk in iter(
+                lambda: file.read(8192), b""
+            ):
+                sha256.update(chunk)
+
+        return sha256.hexdigest()
+
+Explanation: - hashlib.sha256() creates the hash object. - open(path,
+“rb”) opens a binary file. - read(8192) reads chunks of 8 KB. - iter
+repeatedly invokes the supplied function. - update adds bytes to the
+hash. - hexdigest returns the hexadecimal digest.
+
+The loader compares actual and recorded checksums and rejects a
+corrupted or mismatched bundle.
+
+C. load_bundle(path)
+
+The function should: 1. Read config.json. 2. Verify schema
+compatibility. 3. Verify file checksums. 4. Load FAISS. 5. Load ALS
+factors. 6. Load LightGBM. 7. Load popularity tables. 8. Load ONNX and
+tokenizer. 9. Validate feature ordering. 10. Return an inference object.
+
+D. recommend(context, k)
+
+The method: 1. Accepts UserContext. 2. Builds the user’s content
+profile. 3. Performs ALS fold-in if interactions exist. 4. Retrieves
+candidates. 5. Builds ranking features. 6. Runs the reranker. 7.
+Excludes rated movies. 8. Generates evidence. 9. Returns top k ranked
+movie IDs, scores, and evidence.
+
+E. similar(movie_id, context, k)
+
+This finds movies similar to a specified movie. It may combine: -
+Content embedding similarity. - ALS item similarity. - User-specific
+relevance.
+
+F. Performance targets
+
+Report: - Actual bundle size. - p50 latency. - p95 latency over 200
+calls.
+
+A few-megabyte bundle is a target, not a guarantee. ONNX, FAISS,
+LightGBM, and factor files may make it larger. Measure actual size.
+
+Document warm-up, cache state, batching, and CPU settings during latency
+tests.
+
+  --------------------------------------------
+  12. PHASE 10 — FASTAPI BACKEND INTEGRATION
+  --------------------------------------------
+
+The backend already defines a Recommender Protocol in:
+
+    backend/app/services/recommender.py
+
+A. Protocol
+
+A Protocol defines required methods and expected behaviour.
+
+Example:
+
+    from typing import Protocol
+
+    class Recommender(Protocol):
+        def recommend(self, user, limit):
+            ...
+
+        def similar(self, movie_id, user, limit):
+            ...
+
+A class can satisfy the Protocol structurally by implementing compatible
+methods. It does not necessarily need to inherit from the Protocol.
+
+B. MLRecommender
+
+Implement an adapter:
+
+    class MLRecommender:
+        def __init__(self, model_dir):
+            self.bundle = load_bundle(model_dir)
+
+        def recommend(self, user, limit):
+            ...
+
+        def similar(self, movie_id, user, limit):
+            ...
+
+The constructor loads the bundle once at application startup. It must
+not load the model for every request.
+
+C. Build UserContext from database
+
+Map the existing database profile, favourites, and ratings into
+UserContext.
+
+Illustrative example:
+
+    context = UserContext(
+        age_group=user.profile.age_group,
+        gender=user.profile.gender,
+        occupation=user.profile.occupation,
+        genres=user.profile.genres,
+        favourite_movie_ids=favourite_ids,
+        description=user.profile.description,
+        ratings=user_ratings
+    )
+
+Use actual ORM field names from the backend; do not assume these
+illustrative names match.
+
+D. API response mapping
+
+The backend contract expects each movie to contain: - id. - title. -
+year. - genres. - poster_url. - score from 0 to 100. - reason.
+
+Map inference results to this shape. Build poster_url from poster_path
+using the backend’s existing logic.
+
+E. Exclude rated movies
+
+Example:
+
+    rated_ids = {
+        rating.movie_id
+        for rating in user.ratings
+    }
+
+    recommendations = [
+        movie for movie in recommendations
+        if movie.id not in rated_ids
+    ]
+
+The set comprehension extracts rated movie IDs. The list comprehension
+filters recommendations. Set membership checks are efficient.
+
+F. Fallback to StubRecommender
+
+If the bundle is missing, invalid, or inference fails, fall back to the
+existing StubRecommender and log a warning. Do not allow an ML failure
+to cause a 500 response.
+
+Handle both startup loading failures and runtime recommendation
+failures.
+
+G. Dependency injection
+
+Centralize recommender selection in get_recommender.
+
+Conceptually:
+
+    def get_recommender():
+        return app.state.recommender
+
+FastAPI endpoints use Depends(get_recommender). This separates endpoint
+logic from the implementation.
+
+Configuration:
+
+    RECOMMENDER=ml
+    MODEL_DIR=ml/artifacts/v1
+
+Or:
+
+    RECOMMENDER=stub
+
+H. Contract and end-to-end tests
+
+Run existing Recommender contract tests against MLRecommender.
+
+End-to-end test: 1. Sign up. 2. Save a profile with favourites. 3. Fetch
+/recommendations. 4. Confirm recommendations exist. 5. Confirm
+favourites are excluded. 6. Confirm scores are between 0 and 100. 7.
+Confirm reasons are non-empty.
+
+Only necessary backend files may change. Do not modify the frontend.
+
+  ---------------------------------------
+  13. PHASE 11 — MODEL CARD AND HANDOFF
+  ---------------------------------------
+
+Create ml/docs/model_card.md containing:
+
+-   Intended use.
+-   Training data.
+-   Warm and cold splits.
+-   Warm and cold metrics with confidence intervals.
+-   Ablation results.
+-   Pearson-versus-final comparison.
+-   Known limitations.
+-   Fairness notes.
+-   Cold-start behaviour.
+-   Retraining and re-export instructions.
+
+Limitations to document: - MovieLens 1M is old. - It is relatively dense
+compared with many real-world systems. - Its users have at least 20
+ratings, unlike new app signups. - Popularity bias can occur. -
+Description-based onboarding cannot be quantitatively evaluated offline
+with MovieLens. - Demographic features require careful fairness
+analysis.
+
+Update the root README with a short explanation of how the recommender
+works and commands to: - Prepare data. - Run baselines. - Train
+models. - Evaluate. - Export the bundle.
+
+The final handoff must map every phase to files and tests, report
+metrics, bundle path and size, and reproducibility commands.
+
+  ---------------------------
+  14. TESTS AND QUALITY BAR
+  ---------------------------
+
+The prompt requires tests for:
+
+1.  Metric correctness using small manually verifiable examples.
+2.  Split leakage assertions.
+3.  ID mapping round-trip.
+4.  FAISS versus brute-force search.
+5.  Fold-in output for n = 0, 1, and 5.
+6.  ONNX parity.
+7.  Bundle round-trip.
+8.  Checksum failure.
+9.  Blocked imports.
+10. Explanation validator.
+11. Backend contract tests.
+12. End-to-end signup and recommendations.
+
+Also require: - Type hints everywhere. - No use of any. - Ruff clean. -
+No secrets. - No network calls in tests. - Deterministic outputs given a
+seed.
+
+The blocked-import test should simulate an environment where torch,
+sentence-transformers, mlflow, and implicit cannot be imported.
+Importing matinee_ml.inference must still succeed.
+
+  ---------------------------------
+  15. PROJECT DIRECTORY STRUCTURE
+  ---------------------------------
+
+    ml/
+      notebooks/                 # Exploration only
+      src/
+        matinee_ml/
+          data/                  # Loading, mappings, splits, text
+          metrics/               # Ranking metrics
+          features/              # Shared train/serve features
+          models/                # Baselines, ALS, content, ranker
+          eval/                  # Evaluation and bootstrap CIs
+          inference/             # Lightweight serving and loader
+          utils/                 # Seeds, hashing, logging, MLflow
+      scripts/                   # Thin CLI entry points
+      configs/                   # YAML experiment configs
+      artifacts/                 # Exported bundles only
+      data/                      # Raw, processed, cache (ignored)
+      docs/                      # Decisions, EDA, model card
+      tests/
+      pyproject.toml
+
+Responsibilities: - notebooks: exploration and visual inspection, not
+the only copy of logic. - data: source loading, ID mappings, splits, and
+text building. - metrics: ranking metrics. - features: feature builders
+shared by training and serving. - models: baseline models, ALS, content
+index, reranker, cold-start. - eval: evaluation harness and bootstrap
+confidence intervals. - inference: serving code with light imports and
+bundle loader. - utils: seeds, logging, hashing, MLflow helpers. -
+scripts: command-line entry points that call package functions. -
+configs: one YAML per experiment. - artifacts: versioned exported
+bundles. - data: raw, processed, cached data; git-ignored. - docs:
+decisions, EDA findings, model card. - tests: unit, integration, and
+quality tests.
+
+  --------------------------------------------
+  16. TRAINING VERSUS INFERENCE DEPENDENCIES
+  --------------------------------------------
+
+Training may use: - PyTorch. - sentence-transformers. - implicit. -
+MLflow. - LightGBM. - FAISS.
+
+Serving may import only: - NumPy. - SciPy. - FAISS. - LightGBM. - ONNX
+Runtime. - tokenizers.
+
+The purpose is to keep FastAPI lightweight and avoid loading training
+frameworks in production.
+
+The pyproject.toml should define an installable package named matinee_ml
+and separate optional dependency groups such as train and serve.
+
+Example installation commands:
+
+    pip install -e "./ml[train]"
+
+    pip install -e "./ml[serve]"
+
+The exact dependency declarations should be tested for compatibility.
+
+  ---------------------------------------
+  17. REPRODUCIBILITY AND CONFIGURATION
+  ---------------------------------------
+
+Centralize random seeds:
+
+    import random
+    import numpy as np
+
+    def set_seed(seed: int = 42):
+        random.seed(seed)
+        np.random.seed(seed)
+
+Also pass seeds to ALS, LightGBM, and other stochastic libraries where
+supported. Fixed seeds improve reproducibility but do not guarantee
+bit-for-bit determinism across all hardware and library versions.
+
+Use YAML configurations instead of scattering hyperparameters throughout
+code.
+
+Example:
+
+    experiment:
+      name: matinee_v1
+      seed: 42
+
+    data:
+      liked_threshold: 4
+      warm_train: 0.8
+      warm_validation: 0.1
+      warm_test: 0.1
+      cold_user_fraction: 0.2
+
+    evaluation:
+      top_k: [10, 50, 100]
+      bootstrap_samples: 1000
+
+    als:
+      factors: 64
+      regularization: 0.01
+      iterations: 20
+      confidence_scaling: 40
+
+    content:
+      embedding_model: all-MiniLM-L6-v2
+      candidate_count: 100
+
+    reranker:
+      objective: lambdarank
+      early_stopping_rounds: 50
+
+These are example starting settings, not tuned results.
+
+  ------------------
+  18. THIN SCRIPTS
+  ------------------
+
+Scripts should be approximately 20–50 lines and orchestrate operations.
+The actual ML logic belongs in the package.
+
+Example:
+
+    from matinee_ml.models.baselines import train_baselines
+    from matinee_ml.utils.config import load_config
+
+    def main():
+        config = load_config("ml/configs/baselines.yaml")
+        train_baselines(config)
+
+    if __name__ == "__main__":
+        main()
+
+This keeps logic reusable from notebooks, tests, and other scripts.
+
+  -----------------
+  19. GIT HYGIENE
+  -----------------
+
+Add to .gitignore:
+
+    ml/data/
+    ml/mlruns/
+
+Data and MLflow runs can be large and should not normally be committed.
+Exported bundles should be handled according to the project’s
+artifact-storage and deployment strategy.
+
+  -------------------------------------------------
+  20. IMPORTANT ENGINEERING DECISIONS AND CAVEATS
+  -------------------------------------------------
+
+1.  Cold users have no trained ALS user vectors. Use fold-in only when
+    interactions are available; use content and demographic signals at
+    n=0.
+
+2.  Keep the liked threshold consistent across EDA, training, and
+    evaluation.
+
+3.  Validation data used to train the reranker must be separated from
+    the users used for final validation reporting. Otherwise, reported
+    performance can be optimistic.
+
+4.  Cold users must not influence model fitting, popularity tables, or
+    hyperparameter choices. Revealed interactions are allowed only to
+    simulate serving-time user context; unrevealed interactions are
+    evaluation targets.
+
+5.  The bundle may exceed a few megabytes. Measure it rather than
+    silently compromising the model.
+
+6.  Description evaluation is qualitative because MovieLens lacks
+    onboarding descriptions. Do not present hand-written examples as
+    quantitative offline evidence.
+
+7.  Generic movie similarity and user-personalized similarity are
+    different operations. Define how context affects similar(movie_id,
+    context, k).
+
+8.  The LLM explanation layer must be optional. Evidence and template
+    explanations should work without an LLM.
+
+9.  Bundle schema and feature ordering must be validated. A new model
+    bundle must not silently load with incompatible inference code.
+
+10. Runtime ML failures should fall back to StubRecommender, not produce
+    an application 500.
+
+  --------------------------------------
+  21. RECOMMENDED IMPLEMENTATION ORDER
+  --------------------------------------
+
+Milestone 1 — Foundation (Phases 0–2) - Inspect and extend EDA. -
+Consolidate data loading. - Build ID mappings. - Create warm and cold
+splits. - Implement and test metrics. Exit condition: reproducible data
+pipeline and evaluation harness.
+
+Milestone 2 — Baselines (Phase 3) - Random. - Global popularity. -
+Demographic popularity. - Genre match. - Cosine and Pearson item-item
+CF. Exit condition: baseline validation results.
+
+Milestone 3 — Advanced retrieval (Phase 4) - ALS. - Text embeddings. -
+FAISS. - Candidate union. Exit condition: candidate recall results.
+
+Milestone 4 — Ranking (Phase 5) - Feature engineering. - LightGBM
+LambdaRank. - Feature importance. - Ablation. Exit condition: warm
+validation comparison and approval.
+
+Milestone 5 — Cold start (Phase 6) - ALS fold-in. - Content profile. -
+Demographic prior. - Signal blending. - Cold-start evaluation. Exit
+condition: results for n = 0, 1, 3, 5, 10, 20.
+
+Milestone 6 — Production inference (Phases 7–9) - ONNX export and
+parity. - Explanation evidence. - Bundle export and integrity checks. -
+Latency and size measurements. Exit condition: verified model bundle.
+
+Milestone 7 — Integration and handoff (Phases 10–11) - MLRecommender. -
+Backend contract tests. - End-to-end tests. - Model card and README.
+Exit condition: working, documented recommender in Matinée.
+
+The original prompt requires a phase gate: after each phase, stop and
+report what was built, files changed, results so far, and surprises.
+Wait for the user’s approval before continuing. Do not run all phases
+unattended.
+
+  ------------------------------------
+  22. WHAT THIS PROJECT DEMONSTRATES
+  ------------------------------------
+
+Matinée demonstrates a broad production ML skill set:
+
+-   Data science: EDA, distributions, sparsity, feature analysis.
+-   Machine learning: ALS and matrix factorization.
+-   NLP: sentence embeddings and semantic retrieval.
+-   Information retrieval: FAISS and candidate generation.
+-   Learning to rank: LightGBM LambdaRank.
+-   Evaluation: NDCG, Recall, MAP, HitRate, coverage, bootstrap CIs.
+-   Cold-start ML: fold-in and hybrid blending.
+-   MLOps: MLflow, hashes, versioning, reproducibility.
+-   Model optimization: ONNX and CPU inference.
+-   Backend engineering: FastAPI integration and dependency injection.
+-   Software engineering: modular packages, Protocols, tests.
+-   Responsible ML: evidence-based explanations and demographic
+    evaluation.
+
+The achievement is not simply using many algorithms. It is combining
+them into a reliable, reproducible system with a clear training/serving
+boundary.
+
+  ----------------------------------------
+  23. FIVE CONCEPTS TO UNDERSTAND DEEPLY
+  ----------------------------------------
+
+1.  ALS and matrix factorization: Understand how latent user and movie
+    representations are learned.
+
+2.  LambdaRank: Understand how gradient boosting optimizes ranking order
+    rather than ordinary prediction.
+
+3.  Cold-start fold-in: Understand how to create a new user vector
+    without retraining the model.
+
+4.  Candidate generation versus reranking: Understand why retrieval and
+    ranking are separate stages in production recommendation systems.
+
+5.  ONNX deployment: Understand how training dependencies can be
+    separated from lightweight inference.
+
+FINAL TAKEAWAY
+
+Matinée is a hybrid recommendation platform. It learns patterns from
+historical interactions, understands movie content, uses demographic and
+popularity priors, retrieves candidates from multiple sources, reranks
+them with a learning-to-rank model, and supports new users through
+cold-start profiles.
+
+The final output is not a notebook or a single trained model. It is a
+versioned, checksummed model bundle that a lightweight FastAPI backend
+can load behind its existing Recommender interface.
+
+The phase gates, tests, documentation, and reproducibility requirements
+are part of the deliverable—not optional extras.

@@ -1,0 +1,26 @@
+{
+  "schema_version": "1",
+  "bundle_version": "1",
+  "training_date": "2026-12-11T19:19:01.448272Z",
+  "git_commit": "f464858b",
+  "dataset_hash": "fe6080456b588609e60290606dc3df4da19053f0acb86078c4b744b91a904fa5",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "feature_count": 15,
+  "checksums": {
+    "faiss.index": "07c9bd45a8377ae7a89b7e0350574665c4c96123e775c2934f7d780b798f9b79",
+    "item_ids.npy": "8addba2863b0822d6f504815d94bf5539dbf098211fe6f635deb1c5eb0bb0839",
+    "embeddings.npy": "0a11e7ce5e1cd14eef3355f3ed5bacb80ce1e7b2566c2cdc76221af92ecdafff",
+    "id_mappings.json": "ff6a39de2f4752b11d17f05edbb9ea04ab0230c2abfc7d7ed34e6a07df35e3ab",
+    "als_item_factors.npy": "a332b996983c74b14216b5e192dc97f4d7aaeb5e4e31f4bcb9457344723de6a1",
+    "ranker.txt": "c86ce2ba514b0f6ad8d45f1718ea7e86a13d47ccfc9d48b4b2a20a96fc62248d",
+    "popularity.npy": "4460268217ad3b9b754d245a569793d5009fe8b3e8d00c68b1da697e4430ef65",
+    "demographic_popularity.json": "1b973905c8ef9715d87d560d8db5853037d8e8e665b96f43dddc9a75215eb720",
+    "genre_vocabulary.json": "821dbbc067c2e3a02df11eca2a88b6400801a9df58e11a846baf10378e325bdb",
+    "encoder.onnx": "bb1001e46f02d498f2c4e6bc8596255eabb243424242b01f5125222190ea9c25",
+    "tokenizer.json": "851ca67100d372ca3ae031a6abd168f53489eebfd7d89523f35c5c9b4d372c3c",
+    "feature_list.json": "539e4a3e74b3f47c1daeeecc2787e947eff0d25a40db9b626d8b78ed99951e14",
+    "blend_config.json": "604be54dd531dc4fa314196898ce2508288344a5526c9930d3fa68fc43504961",
+    "item_features.npy": "e82a5010b39e890923bc31797ccb5426f004bca4794345edec517b81a636c0f8",
+    "movies_meta.json": "69fb06d8234c15cd4943b9a225b4393c96e19572400cde8633912f306d4bad47"
+  }
+}
