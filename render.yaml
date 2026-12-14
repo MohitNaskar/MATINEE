@@ -1,0 +1,56 @@
+# Render infrastructure-as-code.
+# Deploy from a pre-built Docker image on GHCR (the ML bundle is not in git,
+# so Render cannot build from the repo directly).
+#
+# After running `docker build` + `docker push` locally, create (or redeploy)
+# the service with:
+#   render blueprint apply
+# or by pasting this file's contents into the Render dashboard.
+#
+# Replace GITHUB_USERNAME with your GitHub handle before first deploy.
+
+services:
+  - type: web
+    name: matinee-api
+    env: docker
+    image:
+      url: ghcr.io/GITHUB_USERNAME/matinee-api:latest
+
+    plan: free
+
+    healthCheckPath: /health
+
+    envVars:
+      # ---- Application mode ----
+      - key: ENV
+        value: prod
+
+      # ---- ML bundle ----
+      - key: ML_BUNDLE_DIR
+        value: /app/ml/artifacts/v1
+      # Skip loading encoder.onnx into RAM (~186 MB); it is not used in the
+      # hot serving path. Set to "false" only if you need live query encoding.
+      - key: ML_SKIP_ONNX
+        value: "true"
+
+      # ---- LLM explanations (requires ANTHROPIC_API_KEY when enabled) ----
+      - key: LLM_EXPLANATIONS
+        value: "false"
+
+      # ---- Session ----
+      - key: SESSION_TTL_DAYS
+        value: "30"
+
+      # ---- TMDB poster CDN (no API key needed at request time) ----
+      - key: TMDB_IMAGE_BASE
+        value: "https://image.tmdb.org/t/p/"
+      - key: POSTER_SIZE
+        value: "w342"
+
+      # ---- Secrets — enter these in the Render dashboard, not here ----
+      # DATABASE_URL : from your Neon project (postgresql://...?sslmode=require)
+      - key: DATABASE_URL
+        sync: false
+      # ALLOWED_ORIGINS : your Vercel frontend URL, e.g. https://matinee.vercel.app
+      - key: ALLOWED_ORIGINS
+        sync: false

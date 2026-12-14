@@ -1,0 +1,48 @@
+# Docker build context exclusions — build context is the repo root.
+# Keep the image lean: exclude frontend, training data, dev artefacts, secrets.
+
+# ---- Frontend (not in the backend image) ----
+frontend/
+
+# ---- ML training data and experiment artefacts (large, not needed at serving time) ----
+ml/data/
+ml/mlruns/
+ml/scripts/
+ml/tests/
+# ml/src/ and ml/artifacts/v1/ ARE included — required at runtime.
+
+# ---- Backend dev / test artefacts ----
+backend/tests/
+backend/data/
+backend/*.db
+backend/*.sqlite
+
+# ---- Git and editor noise ----
+.git/
+.gitignore
+.DS_Store
+.vscode/
+.idea/
+
+# ---- Secrets — never bake credentials into the image ----
+.env
+backend/.env
+frontend/.env
+frontend/.env.local
+
+# ---- Python build artefacts ----
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.venv/
+venv/
+
+# ---- Misc ----
+docs/
+ml/docs/
+*.log

@@ -16,12 +16,23 @@ elif _DATABASE_URL.startswith("postgresql://") and "+psycopg2" not in _DATABASE_
 _connect_args: dict = {}
 if _DATABASE_URL.startswith("sqlite"):
     _connect_args["check_same_thread"] = False
-
-engine = create_engine(
-    _DATABASE_URL,
-    connect_args=_connect_args,
-    pool_pre_ping=True,
-)
+    engine = create_engine(
+        _DATABASE_URL,
+        connect_args=_connect_args,
+        pool_pre_ping=True,
+    )
+else:
+    # Postgres (Neon free tier): cap pool to stay under the 5-connection limit;
+    # recycle connections before Neon's 5-min idle suspend closes them;
+    # connect_timeout gives Neon time to wake from suspension (~1-3 s).
+    engine = create_engine(
+        _DATABASE_URL,
+        connect_args={"connect_timeout": 10},
+        pool_pre_ping=True,
+        pool_size=3,
+        max_overflow=2,
+        pool_recycle=240,
+    )
 
 # Enable foreign-key enforcement on every SQLite connection.
 if _DATABASE_URL.startswith("sqlite"):
