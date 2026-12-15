@@ -56,7 +56,7 @@ export interface LoginPayload {
 
 export interface InteractionPayload {
   movie_id: number
-  type: 'view' | 'rate' | 'watchlist'
+  type: 'view' | 'rate' | 'watchlist' | 'dismiss'
   value?: number
 }
 
