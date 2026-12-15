@@ -84,7 +84,13 @@
       "Bash(curl -s -b /tmp/mat.txt \"https://matinee-api.onrender.com/movies/1/similar?limit=3\")",
       "Bash(curl -s \"https://matinee-api.onrender.com/health\")",
       "Bash(python3 -c \"import json,sys; movies=json.load\\(sys.stdin\\); [print\\(f'ID {m[\\\\\"id\\\\\"]}: {m[\\\\\"title\\\\\"]} | genres={m[\\\\\"genres\\\\\"]}'\\) for m in movies]\")",
-      "Bash(curl -s \"https://matinee-api.onrender.com/auth/csrf\")"
+      "Bash(curl -s \"https://matinee-api.onrender.com/auth/csrf\")",
+      "Bash(.venv/bin/pip show *)",
+      "Bash(.venv/bin/pip list *)",
+      "Bash(kill 51793)",
+      "Bash(/Users/I578070/Desktop/MATINÈE/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir . --reload-dir ../ml/src)",
+      "Bash(../.venv/bin/alembic heads *)",
+      "Bash(../.venv/bin/alembic revision *)"
     ]
   }
 }

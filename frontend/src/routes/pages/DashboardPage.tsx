@@ -50,7 +50,7 @@ export default function DashboardPage() {
   })
 
   const dismissMutation = useMutation({
-    mutationFn: (id: number) => api.postInteraction({ movie_id: id, type: 'rate', value: -1 }),
+    mutationFn: (id: number) => api.postInteraction({ movie_id: id, type: 'dismiss' }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['recommendations'] }) },
   })
 

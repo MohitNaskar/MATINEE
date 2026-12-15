@@ -36,7 +36,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import config
-from app.models import Movie, Rating, Watchlist
+from app.models import Interaction, Movie, Rating, Watchlist
 from app.schemas.recommendation import (
     RecommendationMovie,
     RecommendationSection,
@@ -174,7 +174,12 @@ class StubRecommender:
         wl_ids: set[int] = {
             w.movie_id for w in db.scalars(select(Watchlist).where(Watchlist.user_id == user.id)).all()
         }
-        exclude = rated_ids | wl_ids
+        dismissed_ids: set[int] = {
+            i.movie_id for i in db.scalars(
+                select(Interaction).where(Interaction.user_id == user.id, Interaction.type == "dismiss")
+            ).all()
+        }
+        exclude = rated_ids | wl_ids | dismissed_ids
 
         ranked = self._rank(db, preferred_genres, exclude, limit)
 
