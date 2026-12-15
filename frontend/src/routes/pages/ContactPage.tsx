@@ -2,6 +2,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import emailjs from '@emailjs/browser'
 import { NavBar } from '@/components/NavBar'
 import { FormField, TextAreaField } from '@/components/FormField'
 import { LeaveDialog } from '@/components/LeaveDialog'
@@ -43,7 +44,17 @@ export default function ContactPage() {
 
   const mutation = useMutation({
     mutationFn: (data: Fields) =>
-      api.postContact({ name: data.name, email: data.email, topic: data.topic, message: data.message }),
+      emailjs.send(
+        import.meta.env.VITE_EMAILJS_SERVICE_ID,
+        import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
+        {
+          from_name: data.name,
+          from_email: data.email,
+          topic: data.topic,
+          message: data.message,
+        },
+        { publicKey: import.meta.env.VITE_EMAILJS_PUBLIC_KEY },
+      ),
     onSuccess: () => reset(),
   })
 
