@@ -94,7 +94,7 @@ export function LegalPage({ content }: LegalPageProps) {
                       )}
                     </h2>
                     <div className="space-y-4">
-                      {section.paragraphs.map((para, j) => (
+                      {section.paragraphs.filter(Boolean).map((para, j) => (
                         <p key={j} className="font-archivo text-ink leading-relaxed">
                           {para}
                         </p>

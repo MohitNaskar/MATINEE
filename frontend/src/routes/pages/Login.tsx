@@ -45,7 +45,7 @@ export default function Login() {
           {/* Left */}
           <div>
             <p className="font-label text-bougainvillea mb-6">Members' Entrance</p>
-            <h1 className="font-display text-6xl md:text-8xl text-ink leading-none mb-10">
+            <h1 className="font-display text-5xl sm:text-6xl md:text-8xl text-ink leading-none mb-10">
               WELCOME<br />BACK.
             </h1>
 

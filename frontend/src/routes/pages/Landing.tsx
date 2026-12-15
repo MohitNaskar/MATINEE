@@ -76,7 +76,7 @@ export default function Landing() {
           <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-12 items-start">
             <div>
               <p className="font-label text-bougainvillea mb-6">Recommendations for people, not crowds</p>
-              <h1 className="font-display text-6xl sm:text-7xl md:text-8xl lg:text-9xl text-ink leading-none mb-8">
+              <h1 className="font-display text-5xl sm:text-7xl md:text-8xl lg:text-9xl text-ink leading-none mb-8">
                 FILMS<br />PICKED<br />FOR YOU.
               </h1>
               <p className="font-archivo text-lg text-ink mb-10 max-w-sm">

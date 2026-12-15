@@ -28,6 +28,7 @@ export const MOCK_USER: User = {
 }
 
 let _user: User | null = null
+let _watchlist: Movie[] = [MOCK_MOVIES[3], MOCK_MOVIES[6]]
 let _profile: Partial<Profile> = {
   age_group: '25_34',
   occupation: 'scientist',
@@ -187,5 +188,24 @@ export const mockApi = {
 
   async postContact(_payload: { name: string; email: string; topic: string; message: string }): Promise<void> {
     await delay(600)
+  },
+
+  async getWatchlist(): Promise<Movie[]> {
+    await delay(300)
+    return _watchlist
+  },
+
+  async addToWatchlist(movieId: number): Promise<{ movie_id: number }> {
+    await delay(200)
+    const movie = MOCK_MOVIES.find(m => m.id === movieId)
+    if (movie && !_watchlist.some(m => m.id === movieId)) {
+      _watchlist = [..._watchlist, movie]
+    }
+    return { movie_id: movieId }
+  },
+
+  async removeFromWatchlist(movieId: number): Promise<void> {
+    await delay(200)
+    _watchlist = _watchlist.filter(m => m.id !== movieId)
   },
 }

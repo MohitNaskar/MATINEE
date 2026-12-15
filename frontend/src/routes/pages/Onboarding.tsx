@@ -206,7 +206,7 @@ export default function Onboarding() {
             {/* 02 About you */}
             <section>
               <p className="font-label text-bougainvillea mb-4">02 · About You</p>
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="flex flex-col gap-1">
                   <label htmlFor="gender" className="font-label text-muted" style={{ fontSize: '0.625rem' }}>Gender (Optional)</label>
                   <select
@@ -347,7 +347,7 @@ export default function Onboarding() {
               />
             </section>
 
-            <div className="flex items-center justify-between pt-4">
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between pt-4">
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
@@ -359,7 +359,7 @@ export default function Onboarding() {
                 type="submit"
                 disabled={mutation.isPending}
                 aria-busy={mutation.isPending}
-                className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-4 hover:opacity-90 disabled:opacity-60 transition-opacity min-w-[280px]"
+                className="bg-bougainvillea text-cream font-archivo font-semibold uppercase tracking-wide px-8 py-4 hover:opacity-90 disabled:opacity-60 transition-opacity w-full sm:w-auto sm:min-w-[280px]"
               >
                 <span aria-live="polite" aria-atomic="true">
                   {mutation.isPending ? 'Saving…' : 'Save Profile and Open My Programme'}

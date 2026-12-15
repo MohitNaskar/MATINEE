@@ -171,13 +171,13 @@ export const api = {
     USE_MOCK ? mockApi.exportData() : req<Record<string, unknown>>('/api/users/me/export').catch(() => ({} as Record<string, unknown>)),
 
   getWatchlist: () =>
-    req<Movie[]>('/api/users/me/watchlist'),
+    USE_MOCK ? mockApi.getWatchlist() : req<Movie[]>('/api/users/me/watchlist'),
 
   addToWatchlist: (movieId: number) =>
-    req<{ movie_id: number }>('/api/users/me/watchlist/' + movieId, { method: 'POST' }),
+    USE_MOCK ? mockApi.addToWatchlist(movieId) : req<{ movie_id: number }>('/api/users/me/watchlist/' + movieId, { method: 'POST' }),
 
   removeFromWatchlist: (movieId: number) =>
-    req<void>('/api/users/me/watchlist/' + movieId, { method: 'DELETE' }),
+    USE_MOCK ? mockApi.removeFromWatchlist(movieId) : req<void>('/api/users/me/watchlist/' + movieId, { method: 'DELETE' }),
 
   postContact: (p: ContactPayload) =>
     USE_MOCK ? mockApi.postContact(p) : req<void>('/api/contact', { method: 'POST', body: JSON.stringify(p) }),
