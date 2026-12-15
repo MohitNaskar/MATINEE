@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm, Controller } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import { NavBar } from '@/components/NavBar'
@@ -11,6 +13,15 @@ import { LeaveDialog } from '@/components/LeaveDialog'
 import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard'
 import { AGE_GROUPS, GENDERS, OCCUPATIONS, GENRES, FEATURED_FILMS } from '@/lib/profileConstants'
 import type { Movie } from '@/api/types'
+
+const schema = z.object({
+  age_group: z.string().min(1, 'Please select an age group'),
+  gender: z.string(),
+  occupation: z.string(),
+  genres: z.array(z.string()).min(1, 'Please select at least one genre'),
+  favourite_movie_ids: z.array(z.number()),
+  description: z.string(),
+})
 
 const DRAFT_KEY = 'matinee:onboarding-draft'
 
@@ -73,8 +84,9 @@ export default function Onboarding() {
     return () => clearInterval(id)
   }, [])
 
-  const { register, handleSubmit, watch, control, setValue, reset, formState: { isDirty } } = useForm<FormValues>({
+  const { register, handleSubmit, watch, control, setValue, reset, formState: { isDirty, errors } } = useForm<FormValues>({
     defaultValues: DEFAULT_VALUES,
+    resolver: zodResolver(schema),
   })
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -148,6 +160,17 @@ export default function Onboarding() {
 
   const allFilms = [...enrichedFilms, ...searchResults.filter(r => !enrichedFilms.find(f => f.id === r.id))]
 
+  const FIELD_IDS: Record<string, string> = { age_group: 'field-age-group', genres: 'field-genres' }
+
+  function scrollToFirstError(errs: typeof errors) {
+    for (const key of ['age_group', 'genres']) {
+      if (errs[key as keyof typeof errs]) {
+        document.getElementById(FIELD_IDS[key])?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        return
+      }
+    }
+  }
+
   return (
     <div className="flex-1 bg-cream flex flex-col">
       <NavBar variant="auth" stepLabel="STEP 2 OF 3 · PROFILE" />
@@ -186,10 +209,10 @@ export default function Onboarding() {
           </div>
 
           {/* Right: form */}
-          <form onSubmit={handleSubmit(d => mutation.mutate(d))} className="space-y-10">
+          <form onSubmit={handleSubmit(d => mutation.mutate(d), scrollToFirstError)} className="space-y-10">
 
             {/* 01 Age Group */}
-            <section>
+            <section id="field-age-group">
               <p className="font-label text-bougainvillea mb-4">01 · Age Group</p>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 {AGE_GROUPS.map(age => (
@@ -199,6 +222,7 @@ export default function Onboarding() {
                   </label>
                 ))}
               </div>
+              {errors.age_group && <p className="font-archivo text-xs text-bougainvillea mt-2">{errors.age_group.message}</p>}
             </section>
 
             <div className="border-t border-ink" />
@@ -234,7 +258,7 @@ export default function Onboarding() {
             <div className="border-t border-ink" />
 
             {/* 03 Genres */}
-            <section>
+            <section id="field-genres">
               <div className="flex items-baseline justify-between mb-4">
                 <p className="font-label text-bougainvillea">03 · Genres You Love</p>
                 <span className="font-label text-muted" style={{ fontSize: '0.625rem' }}>
@@ -270,6 +294,7 @@ export default function Onboarding() {
                   )
                 }}
               />
+            {errors.genres && <p className="font-archivo text-xs text-bougainvillea mt-2">{errors.genres.message}</p>}
             </section>
 
             <div className="border-t border-ink" />
@@ -347,14 +372,7 @@ export default function Onboarding() {
               />
             </section>
 
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between pt-4">
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard')}
-                className="font-archivo text-sm text-ink underline hover:text-bougainvillea"
-              >
-                Skip for now
-              </button>
+            <div className="flex justify-end pt-4">
               <button
                 type="submit"
                 disabled={mutation.isPending}
