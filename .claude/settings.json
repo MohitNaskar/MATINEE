@@ -75,7 +75,16 @@
       "Bash(python -m py_compile src/matinee_ml/serving/recommender.py src/matinee_ml/bundle.py)",
       "Bash(python -m ruff check src/matinee_ml/serving/ src/matinee_ml/bundle.py scripts/export_bundle.py --fix)",
       "Bash(python -m pytest tests/test_similar_ml.py -v)",
-      "Bash(python -m pytest tests/test_contract.py -v)"
+      "Bash(python -m pytest tests/test_contract.py -v)",
+      "Bash(curl -s \"https://matinee-api.onrender.com/movies?limit=3\")",
+      "Bash(python3 -c \"import json; m=json.load\\(open\\('/Users/I578070/Desktop/MATINÈE/ml/artifacts/v1/movies_meta.json'\\)\\); print\\(len\\(m\\), 'movies in bundle'\\); print\\(list\\(m.items\\(\\)\\)[:2]\\)\")",
+      "Bash(curl -s -b /tmp/mat.txt https://matinee-api.onrender.com/recommendations?limit=5)",
+      "Bash(python3 -m json.tool)",
+      "Bash(curl -s -b /tmp/mat.txt \"https://matinee-api.onrender.com/recommendations?limit=5\")",
+      "Bash(curl -s -b /tmp/mat.txt \"https://matinee-api.onrender.com/movies/1/similar?limit=3\")",
+      "Bash(curl -s \"https://matinee-api.onrender.com/health\")",
+      "Bash(python3 -c \"import json,sys; movies=json.load\\(sys.stdin\\); [print\\(f'ID {m[\\\\\"id\\\\\"]}: {m[\\\\\"title\\\\\"]} | genres={m[\\\\\"genres\\\\\"]}'\\) for m in movies]\")",
+      "Bash(curl -s \"https://matinee-api.onrender.com/auth/csrf\")"
     ]
   }
 }

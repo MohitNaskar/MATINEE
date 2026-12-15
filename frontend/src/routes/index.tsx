@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react'
-import { createBrowserRouter, RouterProvider, Outlet } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { createBrowserRouter, RouterProvider, Outlet, useLocation } from 'react-router-dom'
 import { ProtectedRoute } from './ProtectedRoute'
 import { Footer } from '@/components/Footer'
 import { WakingUpBanner } from '@/components/WakingUpBanner'
@@ -28,6 +28,12 @@ function PageLoader() {
 }
 
 function RootLayout({ variant }: { variant: 'full' | 'compact' }) {
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [pathname])
+
   return (
     <div className="min-h-dvh bg-cream flex flex-col">
       <WakingUpBanner />

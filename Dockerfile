@@ -16,6 +16,13 @@ RUN useradd --create-home --uid 1000 matinee
 
 WORKDIR /app
 
+# libgomp1: OpenMP runtime required by LightGBM (not present in python:slim)
+# libgfortran5: required by scipy/numpy BLAS routines
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    libgfortran5 \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install serving-only dependencies (no torch / sentence-transformers / mlflow)
 COPY requirements-deploy.txt /tmp/requirements-deploy.txt
 RUN pip install --no-cache-dir -r /tmp/requirements-deploy.txt

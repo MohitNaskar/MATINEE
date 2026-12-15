@@ -56,7 +56,7 @@ export default function Signup() {
           {/* Left */}
           <div>
             <p className="font-label text-bougainvillea mb-6">New Members</p>
-            <h1 className="font-display text-6xl md:text-7xl text-ink leading-none mb-8">
+            <h1 className="font-display text-5xl sm:text-6xl md:text-7xl text-ink leading-none mb-8">
               CREATE<br />YOUR<br />ACCOUNT.
             </h1>
 
@@ -82,7 +82,7 @@ export default function Signup() {
             <h2 className="font-display text-3xl text-ink mb-8">YOUR DETAILS</h2>
 
             <form onSubmit={handleSubmit(d => mutation.mutate(d))} noValidate className="space-y-6">
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <FormField
                   label="Display Name"
                   id="display_name"
@@ -111,7 +111,7 @@ export default function Signup() {
                 {...register('email')}
               />
 
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <FormField
                   label="Password"
                   id="password"

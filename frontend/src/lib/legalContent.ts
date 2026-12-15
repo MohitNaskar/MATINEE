@@ -62,7 +62,7 @@ export const termsContent: LegalDoc = {
       paragraphs: [
         `Matinée's recommendation engine is trained in part on the MovieLens dataset, provided by GroupLens Research at the University of Minnesota. GroupLens Research is not affiliated with ${c.OPERATOR_NAME} and does not endorse or certify this service.`,
         'Film metadata (titles, posters, cast, crew) is provided by The Movie Database (TMDB). This product uses the TMDB API but is not endorsed or certified by TMDB.',
-        `Recommendation explanations are generated with the assistance of ${c.LLM_PROVIDER}. To generate these explanations, film titles and your list of liked films are shared with ${c.LLM_PROVIDER}. No personally identifying information (such as your name, email or username) is included in these requests.`,
+        c.LLM_PROVIDER ? `Recommendation explanations are generated with the assistance of ${c.LLM_PROVIDER}. To generate these explanations, film titles and your list of liked films are shared with ${c.LLM_PROVIDER}. No personally identifying information (such as your name, email or username) is included in these requests.` : '',
       ],
     },
     {
@@ -137,7 +137,7 @@ export const privacyContent: LegalDoc = {
       paragraphs: [
         'GroupLens Research (University of Minnesota): we train on the public MovieLens dataset. No personal data is shared with GroupLens.',
         `TMDB: we query the TMDB API with film titles to retrieve metadata and poster images. Only film titles are sent — no personal data about you is included in these requests.`,
-        `${c.LLM_PROVIDER}: to generate recommendation explanations, we send film titles and your list of liked films to ${c.LLM_PROVIDER}. No account data (name, email, username, age or occupation) is included in these requests. ${c.LLM_PROVIDER}'s own privacy policy governs how they handle this data.`,
+        c.LLM_PROVIDER ? `${c.LLM_PROVIDER}: to generate recommendation explanations, we send film titles and your list of liked films to ${c.LLM_PROVIDER}. No account data (name, email, username, age or occupation) is included in these requests. ${c.LLM_PROVIDER}'s own privacy policy governs how they handle this data.` : '',
       ],
     },
     {
