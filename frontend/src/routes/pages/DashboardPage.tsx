@@ -34,7 +34,7 @@ function ProgrammeRow({ movie, rank }: { movie: Movie; rank: number }) {
 function PosterCard({ movie }: { movie: Movie }) {
   return (
     <Link to={`/movie/${movie.id}`} className="flex-shrink-0 snap-start group">
-      <Poster id={movie.id} title={movie.title} year={movie.year} size="md" />
+      <Poster id={movie.id} title={movie.title} year={movie.year} posterUrl={movie.poster_url} size="md" />
       <p className="font-archivo text-xs text-muted mt-2 max-w-[144px] leading-snug group-hover:text-ink transition-colors">{movie.reason}</p>
     </Link>
   )

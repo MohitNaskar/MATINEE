@@ -36,7 +36,7 @@ def generate_reason(ev: Evidence) -> str:
 
     # 4 — ALS / collaborative signal
     if signal in ("als", "both"):
-        return "Fans of your watched movies also enjoyed this."
+        return "You may like this."
 
     # 5 — popularity fallback (no personal signal at all)
     if ev.shared_genres:
