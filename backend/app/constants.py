@@ -52,7 +52,7 @@ OCCUPATIONS: list[str] = [
 # ---------------------------------------------------------------------------
 # Interaction types (append-only event log)
 # ---------------------------------------------------------------------------
-INTERACTION_TYPES: list[str] = ["view", "rate", "watchlist"]
+INTERACTION_TYPES: list[str] = ["view", "rate", "watchlist", "dismiss"]
 
 # ---------------------------------------------------------------------------
 # Username validation

@@ -25,9 +25,9 @@ def generate_reason(ev: Evidence) -> str:
         anchor = _strip_year(ev.anchor_movie)
         if ev.shared_genres:
             genres_str = _join_genres(ev.shared_genres)
-            return f"Because you liked {anchor}: shares {genres_str}."
+            return f"You might like this — shares {genres_str} with {anchor}."
         else:
-            return f"Similar in style to {anchor}."
+            return f"You might like this — similar in style to {anchor}."
 
     # 3 — content signal, no anchor
     if signal in ("content", "both") and ev.shared_genres:

@@ -116,7 +116,7 @@ class MLRecommender:
     # ------------------------------------------------------------------
 
     def _recommend_impl(self, db, user, limit: int):
-        from app.models import Rating, Watchlist
+        from app.models import Rating, Watchlist, Interaction
         from app.schemas.recommendation import (
             RecommendationMovie,
             RecommendationSection,
@@ -136,6 +136,16 @@ class MLRecommender:
             db.scalars(select(Watchlist).where(Watchlist.user_id == user.id)).all()
         }
 
+        dismissed_ids: set[int] = {
+            i.movie_id for i in
+            db.scalars(
+                select(Interaction).where(
+                    Interaction.user_id == user.id,
+                    Interaction.type == "dismiss",
+                )
+            ).all()
+        }
+
         # Favourites treated as high-confidence seeds
         try:
             from app.models import ProfileFavourite
@@ -149,7 +159,7 @@ class MLRecommender:
         except Exception:
             pass
 
-        exclude_movie_ids = seen_ids | wl_ids
+        exclude_movie_ids = seen_ids | wl_ids | dismissed_ids
 
         # --- 2. User profile ---
         try:
@@ -166,11 +176,14 @@ class MLRecommender:
         # --- 3. Map seeds to item indices ---
         seed_indices: list[int] = []
         seed_values: list[float] = []
+        liked_seed_indices: list[int] = []  # rating >= 4 only, used for explanation anchors
         for mid, rating in seed_rows:
             m_idx = b.mapping.movie_id2idx.get(int(mid))
             if m_idx is not None:
                 seed_indices.append(int(m_idx))
                 seed_values.append(float(rating))
+                if rating >= 4.0:
+                    liked_seed_indices.append(int(m_idx))
 
         exclude_item_indices: set[int] = set()
         for mid in exclude_movie_ids:
@@ -330,7 +343,7 @@ class MLRecommender:
                 score_percentile=percentile,
                 movies_df=movies_df,
                 mapping=b.mapping,
-                seed_item_indices=seed_indices if seed_indices else None,
+                seed_item_indices=liked_seed_indices if liked_seed_indices else None,
                 embeddings=b.embeddings if seed_indices else None,
             )
             reason = generate_reason(ev)

@@ -152,6 +152,12 @@ Override the bundle path at runtime:
 ML_BUNDLE_DIR=/absolute/path/to/artifacts/v1 uvicorn app.main:app
 ```
 
+### Not implemented: negative ALS signal via "Not For Me"
+
+The "Not For Me" button logs a `dismiss` interaction and permanently excludes that movie from the user's recommendations. It does not feed back into the ALS model.
+
+ALS implicit feedback supports negative signals in principle — dismissed movies could be added to the fold-in with a very low confidence value (e.g. `C = 1 + alpha * 0.1`) to steer the user vector away from similar items. This is not implemented here; dismissal is treated as exclusion only.
+
 ## Configuration
 
 All hyperparameters in `artifacts/v1/blend_config.json`:
