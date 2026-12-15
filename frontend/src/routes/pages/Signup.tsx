@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useNavigate, Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { flushSync } from 'react-dom'
 import { api } from '@/api/client'
 import { NavBar } from '@/components/NavBar'
 import { FormField } from '@/components/FormField'
@@ -41,9 +42,11 @@ export default function Signup() {
   const mutation = useMutation({
     mutationFn: (d: FormData) => api.signup({ display_name: d.display_name, username: d.username, email: d.email, password: d.password }),
     onSuccess: (user) => {
-      reset() // clears all fields including passwords, marks form clean
-      qc.setQueryData(['me'], user)
-      setTimeout(() => navigate('/onboarding'), 0) // defer until after re-render so guard is inactive
+      flushSync(() => {
+        reset()
+        qc.setQueryData(['me'], user)
+      })
+      navigate('/onboarding')
     },
   })
 

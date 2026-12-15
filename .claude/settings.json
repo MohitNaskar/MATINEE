@@ -90,7 +90,13 @@
       "Bash(kill 51793)",
       "Bash(/Users/I578070/Desktop/MATINÈE/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir . --reload-dir ../ml/src)",
       "Bash(../.venv/bin/alembic heads *)",
-      "Bash(../.venv/bin/alembic revision *)"
+      "Bash(../.venv/bin/alembic revision *)",
+      "Bash(git -C /Users/I578070/Desktop/MATINÈE status)",
+      "Bash(git -C /Users/I578070/Desktop/MATINÈE log --oneline -5)",
+      "Bash(git -C /Users/I578070/Desktop/MATINÈE diff HEAD -- ml/src/matinee_ml/explain/templates.py backend/app/constants.py frontend/src/api/types.ts ml/README.md backend/alembic/versions/c97ce2a9e284_add_dismiss_interaction_type.py)",
+      "Bash(git -C /Users/I578070/Desktop/MATINÈE show --stat HEAD)",
+      "Bash(git -C /Users/I578070/Desktop/MATINÈE show --stat HEAD~1)",
+      "Bash(git -C /Users/I578070/Desktop/MATINÈE log --format=\"%H %ai\" -1)"
     ]
   }
 }
